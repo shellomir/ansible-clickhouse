@@ -3,3 +3,7 @@
 
 - name: Clickhouse | Install | Include OS-specific repository setup
   ansible.builtin.include_tasks: "install/{{ ansible_os_family | lower }}.yml"
+  tags:
+    - clickhouse_install
+    - clickhouse_install_repository
+    - clickhouse_install_packages

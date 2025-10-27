@@ -2,7 +2,13 @@
 - name: Clickhouse | Verify | Keeper
   ansible.builtin.import_tasks: "verify/keeper.yml"
   when: "'clickhouse_keeper_nodes' in group_names"
+  tags:
+    - clickhouse_verify
+    - clickhouse_verify_keeper
 
 - name: Clickhouse | Verify | Server
   ansible.builtin.import_tasks: "verify/server.yml"
   when: "'clickhouse_server_nodes' in group_names"
+  tags:
+    - clickhouse_verify
+    - clickhouse_verify_server

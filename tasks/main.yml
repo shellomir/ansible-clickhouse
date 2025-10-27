@@ -1,14 +1,24 @@
 - name: Clickhouse | Load OS-specific Variables
   ansible.builtin.include_vars: "{{ ansible_os_family | lower }}.yaml"
+  tags:
+    - always
 
 - name: Clickhouse | Preflight
   ansible.builtin.import_tasks: preflight.yml
+  tags:
+    - clickhouse_preflight
 
 - name: Clickhouse | Install
   ansible.builtin.import_tasks: install.yml
+  tags:
+    - clickhouse_install
 
 - name: Clickhouse | Configure
   ansible.builtin.import_tasks: configure.yml
+  tags:
+    - clickhouse_configure
 
 - name: Clickhouse | Verify
   ansible.builtin.import_tasks: verify.yml
+  tags:
+    - clickhouse_verify

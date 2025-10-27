@@ -1,16 +1,31 @@
 - name: Clickhouse | Preflight | Verify OS Compatibility
   ansible.builtin.import_tasks: preflight/verify_os_compatibility.yml
+  tags:
+    - clickhouse_preflight
+    - clickhouse_preflight_os_verification
 
 - name: Clickhouse | Install | Install Prerequisite Packages
   ansible.builtin.include_tasks: "preflight/prerequisite_packages/{{ ansible_os_family | lower }}.yml"
+  tags:
+    - clickhouse_preflight
+    - clickhouse_preflight_packages
 
 - name: Clickhouse | Preflight | Ensure Users and Groups
   ansible.builtin.import_tasks: preflight/ensure_users_and_groups.yml
+  tags:
+    - clickhouse_preflight
+    - clickhouse_preflight_users_groups
 
 - name: Clickhouse | Keeper | Ensure Directories
   ansible.builtin.import_tasks: preflight/keeper/directories.yml
   when: "'clickhouse_keeper_nodes' in group_names"
+  tags:
+    - clickhouse_preflight
+    - clickhouse_preflight_directories
 
 - name: Clickhouse | Server | Ensure Directories
   ansible.builtin.import_tasks: preflight/server/directories.yml
   when: "'clickhouse_server_nodes' in group_names"
+  tags:
+    - clickhouse_preflight
+    - clickhouse_preflight_directories
