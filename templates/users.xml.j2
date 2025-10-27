@@ -1,0 +1,327 @@
+{# Ansible-managed #}
+<?xml version="1.0"?>
+<clickhouse>
+    <!-- ===================================================================== -->
+    <!-- USERS AND ACCESS CONTROL                                             -->
+    <!-- ===================================================================== -->
+    <users>
+{% if clickhouse_server_users is defined %}
+{% for user in clickhouse_server_users %}
+        <!-- User: {{ user.name }} -->
+        <{{ user.name }}>
+{% if user.password is defined and user.password != '' %}
+            <!-- Plain text password (NOT RECOMMENDED for production) -->
+            <password>{{ user.password }}</password>
+{% elif user.password_sha256_hex is defined %}
+            <!-- SHA256 hash of password -->
+            <password_sha256_hex>{{ user.password_sha256_hex }}</password_sha256_hex>
+{% elif user.password_double_sha1_hex is defined %}
+            <!-- Double SHA1 hash of password (MySQL compatibility) -->
+            <password_double_sha1_hex>{{ user.password_double_sha1_hex }}</password_double_sha1_hex>
+{% else %}
+            <!-- Empty password (for testing/localhost only) -->
+            <password></password>
+{% endif %}
+
+{% if user.networks is defined and user.networks | length > 0 %}
+            <!-- Network restrictions for this user -->
+            <networks>
+{% for network in user.networks %}
+{% if ':' in network and '/' not in network %}
+                <!-- IPv6 address -->
+                <ip>{{ network }}</ip>
+{% elif '.' in network and '/' in network %}
+                <!-- IPv4 network in CIDR notation -->
+                <ip>{{ network }}</ip>
+{% elif '.' in network %}
+                <!-- IPv4 address -->
+                <ip>{{ network }}</ip>
+{% elif network == 'localhost' %}
+                <!-- Localhost only -->
+                <ip>::1</ip>
+                <ip>127.0.0.1</ip>
+{% else %}
+                <!-- Hostname -->
+                <host>{{ network }}</host>
+{% endif %}
+{% endfor %}
+            </networks>
+{% endif %}
+
+{% if user.profile is defined %}
+            <!-- Settings profile for this user -->
+            <profile>{{ user.profile }}</profile>
+{% endif %}
+
+{% if user.quota is defined %}
+            <!-- Quota for this user -->
+            <quota>{{ user.quota }}</quota>
+{% endif %}
+
+{% if user.databases is defined %}
+            <!-- Database access restrictions -->
+            <databases>
+{% for db in user.databases %}
+                <{{ db.name }}>
+{% if db.tables is defined %}
+{% for table in db.tables %}
+                    <{{ table }}>
+                        <filter>{{ db.filter | default('') }}</filter>
+                    </{{ table }}>
+{% endfor %}
+{% endif %}
+                </{{ db.name }}>
+{% endfor %}
+            </databases>
+{% endif %}
+
+{% if user.access_management is defined %}
+            <!-- Enable/disable access management (CREATE USER, GRANT, etc.) -->
+            <access_management>{{ user.access_management | int }}</access_management>
+{% endif %}
+
+{% if user.named_collection_control is defined %}
+            <!-- Enable/disable named collection control -->
+            <named_collection_control>{{ user.named_collection_control | int }}</named_collection_control>
+{% endif %}
+
+{% if user.show_named_collections is defined %}
+            <!-- Enable/disable showing named collections -->
+            <show_named_collections>{{ user.show_named_collections | int }}</show_named_collections>
+{% endif %}
+
+{% if user.show_named_collections_secrets is defined %}
+            <!-- Enable/disable showing named collection secrets -->
+            <show_named_collections_secrets>{{ user.show_named_collections_secrets | int }}</show_named_collections_secrets>
+{% endif %}
+
+{% if user.default_database is defined %}
+            <!-- Default database for this user -->
+            <default_database>{{ user.default_database }}</default_database>
+{% endif %}
+
+        </{{ user.name }}>
+
+{% endfor %}
+{% else %}
+        <!-- Default user with empty password (for testing) -->
+        <default>
+            <password></password>
+            <networks>
+                <ip>::1</ip>
+                <ip>127.0.0.1</ip>
+            </networks>
+            <profile>default</profile>
+            <quota>default</quota>
+        </default>
+{% endif %}
+    </users>
+
+    <!-- ===================================================================== -->
+    <!-- PROFILES (SETTINGS CONSTRAINTS)                                      -->
+    <!-- ===================================================================== -->
+    <profiles>
+{% if clickhouse_server_profiles is defined %}
+{% for profile in clickhouse_server_profiles %}
+        <!-- Profile: {{ profile.name }} -->
+        <{{ profile.name }}>
+{% if profile.readonly is defined %}
+            <!-- Read-only mode: 0=off, 1=on, 2=on except SET queries -->
+            <readonly>{{ profile.readonly }}</readonly>
+{% endif %}
+
+{% if profile.max_memory_usage is defined %}
+            <!-- Maximum memory usage per query (bytes) -->
+            <max_memory_usage>{{ profile.max_memory_usage }}</max_memory_usage>
+{% endif %}
+
+{% if profile.max_memory_usage_for_user is defined %}
+            <!-- Maximum memory usage for all queries by user (bytes) -->
+            <max_memory_usage_for_user>{{ profile.max_memory_usage_for_user }}</max_memory_usage_for_user>
+{% endif %}
+
+{% if profile.max_execution_time is defined %}
+            <!-- Maximum query execution time (seconds) -->
+            <max_execution_time>{{ profile.max_execution_time }}</max_execution_time>
+{% endif %}
+
+{% if profile.max_rows_to_read is defined %}
+            <!-- Maximum rows to read from tables -->
+            <max_rows_to_read>{{ profile.max_rows_to_read }}</max_rows_to_read>
+{% endif %}
+
+{% if profile.max_bytes_to_read is defined %}
+            <!-- Maximum bytes to read from tables -->
+            <max_bytes_to_read>{{ profile.max_bytes_to_read }}</max_bytes_to_read>
+{% endif %}
+
+{% if profile.max_result_rows is defined %}
+            <!-- Maximum rows in result set -->
+            <max_result_rows>{{ profile.max_result_rows }}</max_result_rows>
+{% endif %}
+
+{% if profile.max_result_bytes is defined %}
+            <!-- Maximum bytes in result set -->
+            <max_result_bytes>{{ profile.max_result_bytes }}</max_result_bytes>
+{% endif %}
+
+{% if profile.max_threads is defined %}
+            <!-- Maximum number of threads for query execution -->
+            <max_threads>{{ profile.max_threads }}</max_threads>
+{% endif %}
+
+{% if profile.max_concurrent_queries_for_user is defined %}
+            <!-- Maximum concurrent queries for this user -->
+            <max_concurrent_queries_for_user>{{ profile.max_concurrent_queries_for_user }}</max_concurrent_queries_for_user>
+{% endif %}
+
+{% if profile.force_index_by_date is defined %}
+            <!-- Force index by date (deprecated, use date_time_input_format) -->
+            <force_index_by_date>{{ profile.force_index_by_date | int }}</force_index_by_date>
+{% endif %}
+
+{% if profile.force_primary_key is defined %}
+            <!-- Force primary key in WHERE clause -->
+            <force_primary_key>{{ profile.force_primary_key | int }}</force_primary_key>
+{% endif %}
+
+{% if profile.allow_ddl is defined %}
+            <!-- Allow DDL queries (CREATE, DROP, ALTER, etc.) -->
+            <allow_ddl>{{ profile.allow_ddl | int }}</allow_ddl>
+{% endif %}
+
+{% if profile.allow_introspection_functions is defined %}
+            <!-- Allow introspection functions (addressToLine, demangle) -->
+            <allow_introspection_functions>{{ profile.allow_introspection_functions | int }}</allow_introspection_functions>
+{% endif %}
+
+{% if profile.timeout_before_checking_execution_speed is defined %}
+            <!-- Timeout before checking execution speed (seconds) -->
+            <timeout_before_checking_execution_speed>{{ profile.timeout_before_checking_execution_speed }}</timeout_before_checking_execution_speed>
+{% endif %}
+
+{% if profile.max_query_size is defined %}
+            <!-- Maximum query size in bytes -->
+            <max_query_size>{{ profile.max_query_size }}</max_query_size>
+{% endif %}
+
+{% if profile.max_ast_depth is defined %}
+            <!-- Maximum AST depth for query parsing -->
+            <max_ast_depth>{{ profile.max_ast_depth }}</max_ast_depth>
+{% endif %}
+
+{% if profile.max_ast_elements is defined %}
+            <!-- Maximum AST elements for query parsing -->
+            <max_ast_elements>{{ profile.max_ast_elements }}</max_ast_elements>
+{% endif %}
+
+{% if profile.max_expanded_ast_elements is defined %}
+            <!-- Maximum expanded AST elements -->
+            <max_expanded_ast_elements>{{ profile.max_expanded_ast_elements }}</max_expanded_ast_elements>
+{% endif %}
+
+{% if profile.custom_settings is defined %}
+{% for key, value in profile.custom_settings.items() %}
+            <!-- Custom setting: {{ key }} -->
+            <{{ key }}>{{ value }}</{{ key }}>
+{% endfor %}
+{% endif %}
+        </{{ profile.name }}>
+
+{% endfor %}
+{% else %}
+        <!-- Default profile with standard settings -->
+        <default>
+            <max_memory_usage>10000000000</max_memory_usage>
+            <max_execution_time>300</max_execution_time>
+            <allow_ddl>1</allow_ddl>
+        </default>
+
+        <!-- Read-only profile for safe query access -->
+        <readonly>
+            <readonly>1</readonly>
+            <max_memory_usage>5000000000</max_memory_usage>
+            <max_execution_time>60</max_execution_time>
+            <allow_ddl>0</allow_ddl>
+        </readonly>
+{% endif %}
+    </profiles>
+
+    <!-- ===================================================================== -->
+    <!-- QUOTAS (RESOURCE USAGE LIMITS)                                       -->
+    <!-- ===================================================================== -->
+    <quotas>
+{% if clickhouse_server_quotas is defined %}
+{% for quota in clickhouse_server_quotas %}
+        <!-- Quota: {{ quota.name }} -->
+        <{{ quota.name }}>
+{% for interval in quota.intervals %}
+            <interval>
+                <!-- Duration of interval in seconds -->
+                <duration>{{ interval.duration }}</duration>
+
+{% if interval.queries is defined %}
+                <!-- Maximum number of queries in this interval -->
+                <queries>{{ interval.queries }}</queries>
+{% endif %}
+
+{% if interval.query_selects is defined %}
+                <!-- Maximum number of SELECT queries -->
+                <query_selects>{{ interval.query_selects }}</query_selects>
+{% endif %}
+
+{% if interval.query_inserts is defined %}
+                <!-- Maximum number of INSERT queries -->
+                <query_inserts>{{ interval.query_inserts }}</query_inserts>
+{% endif %}
+
+{% if interval.errors is defined %}
+                <!-- Maximum number of errors -->
+                <errors>{{ interval.errors }}</errors>
+{% endif %}
+
+{% if interval.result_rows is defined %}
+                <!-- Maximum rows in results -->
+                <result_rows>{{ interval.result_rows }}</result_rows>
+{% endif %}
+
+{% if interval.result_bytes is defined %}
+                <!-- Maximum bytes in results -->
+                <result_bytes>{{ interval.result_bytes }}</result_bytes>
+{% endif %}
+
+{% if interval.read_rows is defined %}
+                <!-- Maximum rows read from tables -->
+                <read_rows>{{ interval.read_rows }}</read_rows>
+{% endif %}
+
+{% if interval.read_bytes is defined %}
+                <!-- Maximum bytes read from tables -->
+                <read_bytes>{{ interval.read_bytes }}</read_bytes>
+{% endif %}
+
+{% if interval.execution_time is defined %}
+                <!-- Maximum execution time (seconds) -->
+                <execution_time>{{ interval.execution_time }}</execution_time>
+{% endif %}
+            </interval>
+{% endfor %}
+        </{{ quota.name }}>
+
+{% endfor %}
+{% else %}
+        <!-- Default quota with no restrictions -->
+        <default>
+            <interval>
+                <duration>3600</duration>
+                <queries>0</queries>
+                <errors>0</errors>
+                <result_rows>0</result_rows>
+                <read_rows>0</read_rows>
+                <execution_time>0</execution_time>
+            </interval>
+        </default>
+{% endif %}
+    </quotas>
+
+</clickhouse>

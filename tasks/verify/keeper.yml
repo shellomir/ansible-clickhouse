@@ -1,0 +1,107 @@
+---
+- name: Clickhouse | Verify | Keeper | Check Service is Running
+  ansible.builtin.systemd:
+    name: clickhouse-keeper
+  register: clickhouse_keeper_service_status
+  failed_when: clickhouse_keeper_service_status.status.ActiveState != "active"
+
+- name: Clickhouse | Verify | Keeper | Wait for TCP Port to be Available
+  ansible.builtin.wait_for:
+    host: "{{ ansible_default_ipv4.address if clickhouse_keeper_listen_host == '0.0.0.0' else clickhouse_keeper_listen_host }}"
+    port: "{{ clickhouse_keeper_tcp_port }}"
+    state: started
+    timeout: 30
+    delay: 2
+  register: clickhouse_keeper_port_check
+
+- name: Clickhouse | Verify | Keeper | Check 'ruok' Command Response
+  ansible.builtin.shell:
+    cmd: "set -o pipefail && echo ruok | nc -w 3 localhost {{ clickhouse_keeper_tcp_port }}"
+  args:
+    executable: /bin/bash
+  register: clickhouse_keeper_ruok_response
+  changed_when: false
+  failed_when: clickhouse_keeper_ruok_response.stdout != "imok"
+  retries: 5
+  delay: 3
+  until: clickhouse_keeper_ruok_response.stdout == "imok"
+
+- name: Clickhouse | Verify | Keeper | Get 'mntr' Command Output
+  ansible.builtin.shell:
+    cmd: "set -o pipefail && echo mntr | nc -w 3 localhost {{ clickhouse_keeper_tcp_port }}"
+  args:
+    executable: /bin/bash
+  register: clickhouse_keeper_mntr_output
+  changed_when: false
+  failed_when: clickhouse_keeper_mntr_output.rc != 0
+
+- name: Clickhouse | Verify | Keeper | Parse Server State
+  ansible.builtin.set_fact:
+    clickhouse_keeper_server_state: "{{ (clickhouse_keeper_mntr_output.stdout | regex_findall('zk_server_state\\t(\\w+)') | first) | default('unknown') }}"
+
+- name: Clickhouse | Verify | Keeper | Assert Valid Server State
+  ansible.builtin.assert:
+    that:
+      - clickhouse_keeper_server_state in ['leader', 'follower']
+    fail_msg: "ClickHouse Keeper is in invalid state: {{ clickhouse_keeper_server_state }}"
+    success_msg: "ClickHouse Keeper is in valid state: {{ clickhouse_keeper_server_state }}"
+
+- name: Clickhouse | Verify | Keeper | Cluster Formation Check (Leader)
+  when: clickhouse_keeper_server_state == 'leader'
+  block:
+    - name: Clickhouse | Verify | Keeper | Extract Follower Count
+      ansible.builtin.set_fact:
+        clickhouse_keeper_followers_raw: "{{ clickhouse_keeper_mntr_output.stdout | regex_findall('zk_followers\\t(\\d+)') | first | default('0') }}"
+
+    - name: Clickhouse | Verify | Keeper | Extract Synced Followers
+      ansible.builtin.set_fact:
+        _tmp_synced: "{{ clickhouse_keeper_mntr_output.stdout | regex_findall('zk_synced_followers\\t(\\d+)') }}"
+
+    - name: Clickhouse | Verify | Keeper | Set Synced Followers Raw
+      ansible.builtin.set_fact:
+        clickhouse_keeper_synced_followers_raw: "{{ _tmp_synced | first | default('0') }}"
+
+    - name: Clickhouse | Verify | Keeper | Convert Follower Counts to Int
+      ansible.builtin.set_fact:
+        clickhouse_keeper_followers_count: "{{ clickhouse_keeper_followers_raw | int }}"
+        clickhouse_keeper_synced_followers_count: "{{ clickhouse_keeper_synced_followers_raw | int }}"
+
+    - name: Clickhouse | Verify | Keeper | Calculate Expected Follower Count
+      ansible.builtin.set_fact:
+        clickhouse_keeper_expected_followers: "{{ (groups['clickhouse_keeper_nodes'] | length) - 1 }}"
+
+    - name: Clickhouse | Verify | Keeper | Assert All Followers Connected
+      ansible.builtin.assert:
+        that:
+          - clickhouse_keeper_followers_count | int == clickhouse_keeper_expected_followers | int
+        fail_msg: "Expected {{ clickhouse_keeper_expected_followers }} followers, but found {{ clickhouse_keeper_followers_count }}"
+        success_msg: "All {{ clickhouse_keeper_followers_count }} followers are connected to the leader"
+
+    - name: Clickhouse | Verify | Keeper | Assert All Followers Synced
+      ansible.builtin.assert:
+        that:
+          - clickhouse_keeper_synced_followers_count | int == clickhouse_keeper_followers_count | int
+        fail_msg: "Only {{ clickhouse_keeper_synced_followers_count }} of {{ clickhouse_keeper_followers_count }} followers are synced"
+        success_msg: "All {{ clickhouse_keeper_synced_followers_count }} followers are synced with the leader"
+
+- name: Clickhouse | Verify | Keeper | Cluster Formation Check (Follower)
+  when: clickhouse_keeper_server_state == 'follower'
+  block:
+    - name: Clickhouse | Verify | Keeper | Assert Follower Has Znode Count
+      ansible.builtin.set_fact:
+        clickhouse_keeper_znode_count: "{{ ((clickhouse_keeper_mntr_output.stdout | regex_findall('zk_znode_count\\t(\\d+)') | first) | default('0')) | int }}"
+
+    - name: Clickhouse | Verify | Keeper | Assert Follower is Synced
+      ansible.builtin.assert:
+        that:
+          - clickhouse_keeper_znode_count | int > 0
+        fail_msg: "Follower has no znodes, may not be synced with leader"
+        success_msg: "Follower is synced with {{ clickhouse_keeper_znode_count }} znodes"
+
+- name: Clickhouse | Verify | Keeper | Display Cluster Status
+  ansible.builtin.debug:
+    msg:
+      - "ClickHouse Keeper cluster verification completed successfully"
+      - "Node: {{ inventory_hostname }}"
+      - "Server State: {{ clickhouse_keeper_server_state }}"
+      - "Service Status: {{ clickhouse_keeper_service_status.status.ActiveState }}"

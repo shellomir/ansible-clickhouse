@@ -1,0 +1,4 @@
+- name: ClickHouse | Preflight | Install Prerequisite Packages | RedHat
+  ansible.builtin.dnf:
+    name: "{{ clickhouse_prerequisite_packages }}"
+    state: present

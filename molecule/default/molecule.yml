@@ -1,0 +1,95 @@
+---
+dependency:
+  name: galaxy
+
+driver:
+  name: docker
+
+platforms:
+  - name: clickhouse_node_1
+    image: shellomir/docker-almalinux9.3-ansible:latest
+    command: /sbin/init
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    pre_build_image: true
+    user: root
+    tmpfs:
+      - /tmp
+    cgroupns_mode: host
+  - name: clickhouse_node_2
+    image: shellomir/docker-almalinux9.3-ansible:latest
+    command: /sbin/init
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    pre_build_image: true
+    user: root
+    tmpfs:
+      - /tmp
+    cgroupns_mode: host
+  - name: clickhouse_node_3
+    image: shellomir/docker-almalinux9.3-ansible:latest
+    command: /sbin/init
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    pre_build_image: true
+    user: root
+    tmpfs:
+      - /tmp
+    cgroupns_mode: host
+  - name: clickhouse_node_4
+    image: shellomir/docker-almalinux9.3-ansible:latest
+    command: /sbin/init
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    pre_build_image: true
+    user: root
+    tmpfs:
+      - /tmp
+    cgroupns_mode: host
+  - name: clickhouse_node_5
+    image: shellomir/docker-almalinux9.3-ansible:latest
+    command: /sbin/init
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    pre_build_image: true
+    user: root
+    tmpfs:
+      - /tmp
+    cgroupns_mode: host
+  - name: clickhouse_node_6
+    image: shellomir/docker-almalinux9.3-ansible:latest
+    command: /sbin/init
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    pre_build_image: true
+    user: root
+    tmpfs:
+      - /tmp
+    cgroupns_mode: host
+
+provisioner:
+  name: ansible
+  log: true
+  playbooks:
+    converge: converge.yml
+  config_options:
+    defaults:
+      strategy: linear
+  env:
+    ANSIBLE_STDOUT_CALLBACK: default
+    ANSIBLE_CALLBACKS_ENABLED: profile_tasks,timer
+    ANSIBLE_LOAD_CALLBACK_PLUGINS: true
+    ANSIBLE_ROLES_PATH: "../../../"
+  inventory:
+    links:
+      group_vars: group_vars
+      hosts: inventory.yml
+
+verifier:
+  name: ansible

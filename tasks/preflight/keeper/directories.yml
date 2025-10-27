@@ -1,0 +1,15 @@
+- name: Clickhouse | Keeper | Ensure Data Directory
+  ansible.builtin.file:
+    path: "{{ clickhouse_keeper_data_base_path }}"
+    state: directory
+    owner: "{{ clickhouse_user }}"
+    group: "{{ clickhouse_group }}"
+    mode: "0700"
+
+- name: Clickhouse | Keeper | Ensure Log Directory
+  ansible.builtin.file:
+    path: "{{ clickhouse_keeper_log_dir }}"
+    state: directory
+    owner: "{{ clickhouse_user }}"
+    group: "{{ clickhouse_group }}"
+    mode: "0755"

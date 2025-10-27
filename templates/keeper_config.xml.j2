@@ -1,0 +1,309 @@
+{# Ansible-managed #}
+<?xml version="1.0"?>
+<clickhouse>
+    <!-- ===================================================================== -->
+    <!-- LOGGING CONFIGURATION                                                 -->
+    <!-- ===================================================================== -->
+    <logger>
+        <!-- Log levels: trace, debug, information, warning, error, fatal, test -->
+        <level>{{ clickhouse_keeper_log_level }}</level>
+        
+        <!-- Main log file -->
+        <log>{{ clickhouse_keeper_log_dir }}/{{ clickhouse_keeper_log_file_main }}</log>
+        
+        <!-- Error log file (errors and above) -->
+        <errorlog>{{ clickhouse_keeper_log_dir }}/{{ clickhouse_keeper_log_file_error }}</errorlog>
+        
+        <!-- Log rotation: file size in bytes (can use K, M, G suffixes) -->
+        <size>{{ clickhouse_keeper_log_size }}</size>
+        
+        <!-- Number of archived log files to keep -->
+        <count>{{ clickhouse_keeper_log_files_count }}</count>
+        
+{% if clickhouse_keeper_log_to_console %}
+        <!-- Log to console (useful for debugging/containers) -->
+        <console>1</console>
+{% endif %}
+    </logger>
+
+    <!-- ===================================================================== -->
+    <!-- NETWORK CONFIGURATION                                                 -->
+    <!-- ===================================================================== -->
+    
+    <!-- Listen on all interfaces. Can be specific IP or :: for IPv6 -->
+    <listen_host>{{ clickhouse_keeper_listen_host }}</listen_host>
+
+{% if clickhouse_keeper_listen_reuse_port %}    
+    <!-- Optional: Reuse port for multiple processes (advanced) -->
+    <!-- <listen_reuse_port>1</listen_reuse_port> -->
+{% endif %}
+    
+    <!-- Optional: Connection backlog size -->
+    <!-- <listen_backlog>{{ clickhouse_keeper_listen_connection_backlog_size }}</listen_backlog> -->
+
+    <!-- Optional: Maximum number of simultaneous connections -->
+    <!-- <max_connections>{{ clickhouse_keeper_max_connections }}</max_connections> -->
+
+    <!-- ===================================================================== -->
+    <!-- PATHS CONFIGURATION                                                   -->
+    <!-- ===================================================================== -->
+    
+    <!-- Base path for data (optional, can be specified per keeper_server) -->
+    <path>{{ clickhouse_keeper_data_base_path }}/</path>
+    
+    <!-- Path for core dumps (useful for debugging crashes) -->
+    <core_path>{{ clickhouse_keeper_coredump_path }}</core_path>
+    
+    <!-- Temporary files path -->
+    <tmp_path>{{ clickhouse_keeper_tmp_path }}/tmp/</tmp_path>
+
+{% if clickhouse_keeper_prometheus_enabled %}
+    <!-- ===================================================================== -->
+    <!-- PROMETHEUS METRICS (OPTIONAL)                                         -->
+    <!-- ===================================================================== -->
+    <prometheus>
+        <endpoint>{{ clickhouse_keeper_prometheus_endpoint }}</endpoint>
+        <port>{{ clickhouse_keeper_prometheus_port }}</port>
+        <metrics>{{ clickhouse_keeper_prometheus_metrics_enabled }}</metrics>
+        <asynchronous_metrics>{{ clickhouse_keeper_prometheus_asynchronous_metrics_enabled }}</asynchronous_metrics>
+        <events>{{ clickhouse_keeper_prometheus_events_enabled }}</events>
+        <errors>{{ clickhouse_keeper_prometheus_errors_enabled }}</errors>
+    </prometheus>
+{% endif %}
+
+    <!-- ===================================================================== -->
+    <!-- MAIN KEEPER SERVER CONFIGURATION                                      -->
+    <!-- ===================================================================== -->
+    <keeper_server>
+        <!-- ================================================================= -->
+        <!-- PORTS                                                             -->
+        <!-- ================================================================= -->
+        
+        <!-- Port for client connections (ZooKeeper protocol compatible) -->
+        <tcp_port>{{ clickhouse_keeper_tcp_port }}</tcp_port>
+        
+        <!-- Optional: Secure port for TLS connections -->
+{% if clickhouse_keeper_tls_enabled %}
+        <tcp_port_secure>{{ clickhouse_keeper_tcp_port_secure | default('9281') }}</tcp_port_secure>
+{% endif %}
+        
+        <!-- ================================================================= -->
+        <!-- SERVER IDENTITY                                                   -->
+        <!-- ================================================================= -->
+        
+        <!-- Unique server ID - MUST match ID in raft_configuration below -->
+        <!-- CRITICAL: Each keeper node must have a unique server_id -->
+        <server_id>{{ clickhouse_keeper_server_id }}</server_id>
+        
+        <!-- ================================================================= -->
+        <!-- STORAGE PATHS                                                     -->
+        <!-- ================================================================= -->
+        
+        <!-- Path for Raft consensus logs (write-heavy, needs fast disk) -->
+        <log_storage_path>{{ clickhouse_keeper_raft_consensus_log_storage_path }}</log_storage_path>
+        
+        <!-- Path for state snapshots (periodic writes) -->
+        <snapshot_storage_path>{{ clickhouse_keeper_snapshot_storage_path }}</snapshot_storage_path>
+        
+        <!-- ================================================================= -->
+        <!-- COORDINATION SETTINGS                                             -->
+        <!-- ================================================================= -->
+        <coordination_settings>
+            <!-- Timeout for coordination operations (milliseconds) -->
+            <operation_timeout_ms>{{ clickhouse_keeper_operation_timeout_ms }}</operation_timeout_ms>
+            
+            <!-- Session timeout (milliseconds) -->
+            <!-- Clients must send heartbeats within this interval -->
+            <session_timeout_ms>{{ clickhouse_keeper_session_timeout_ms }}</session_timeout_ms>
+            
+            <!-- Minimum session timeout that clients can request -->
+            <min_session_timeout_ms>{{ clickhouse_keeper_min_session_timeout_ms }}</min_session_timeout_ms>
+            
+            <!-- How often to check for dead sessions (milliseconds) -->
+            <dead_session_check_period_ms>{{ clickhouse_keeper_dead_session_check_period_ms }}</dead_session_check_period_ms>
+            
+            <!-- ============================================================= -->
+            <!-- RAFT ALGORITHM SETTINGS                                       -->
+            <!-- ============================================================= -->
+            
+            <!-- Heartbeat interval between Raft nodes (milliseconds) -->
+            <heart_beat_interval_ms>{{ clickhouse_keeper_raft_heartbeat_interval_ms }}</heart_beat_interval_ms>
+            
+            <!-- Leader election timeout bounds (milliseconds) -->
+            <!-- Random timeout chosen between these values to avoid split votes -->
+            <election_timeout_lower_bound_ms>{{ clickhouse_keeper_raft_election_timeout_lower_bound_ms }}</election_timeout_lower_bound_ms>
+            <election_timeout_upper_bound_ms>{{ clickhouse_keeper_raft_election_timeout_upper_bound_ms }}</election_timeout_upper_bound_ms>
+            
+            <!-- Raft log verbosity: trace, debug, information, warning, error -->
+            <raft_logs_level>{{ clickhouse_keeper_raft_logs_level }}</raft_logs_level>
+            
+            <!-- ============================================================= -->
+            <!-- LOG ROTATION AND CLEANUP                                      -->
+            <!-- ============================================================= -->
+            
+            <!-- Rotate log file after this many records -->
+            <rotate_log_storage_interval>{{ clickhouse_keeper_raft_logs_rotate_interval_records }}</rotate_log_storage_interval>
+            
+            <!-- Keep at least this many log items (prevents aggressive cleanup) -->
+            <reserved_log_items>{{ clickhouse_keeper_raft_logs_items_reserved }}</reserved_log_items>
+            
+            <!-- Create snapshot after this many new log records -->
+            <snapshot_distance>{{ clickhouse_keeper_raft_logs_snapshot_distance_records }}</snapshot_distance>
+            
+            <!-- Number of snapshots to keep -->
+            <snapshots_to_keep>{{ clickhouse_keeper_raft_logs_snapshots_to_keep }}</snapshots_to_keep>
+            
+            <!-- Clean old logs if gap between current and oldest > this value -->
+            <stale_log_gap>{{ clickhouse_keeper_raft_logs_stale_log_gap }}</stale_log_gap>
+            
+            <!-- Always keep logs within this gap from current -->
+            <fresh_log_gap>{{ clickhouse_keeper_raft_logs_fresh_log_gap }}</fresh_log_gap>
+            
+            <!-- ============================================================= -->
+            <!-- PERFORMANCE TUNING                                            -->
+            <!-- ============================================================= -->
+            
+            <!-- Maximum requests to batch together -->
+            <max_requests_batch_size>{{ clickhouse_keeper_max_requests_batch_size }}</max_requests_batch_size>
+            
+            <!-- Size of queue for requests waiting to be processed -->
+            <max_request_queue_size>{{ clickhouse_keeper_max_request_queue_size_count }}</max_request_queue_size>
+            
+            <!-- Size of queue for requests waiting to be committed -->
+            <max_requests_append_size>{{ clickhouse_keeper_max_requests_append_size_count }}</max_requests_append_size>
+            
+            <!-- Maximum batch size in bytes -->
+            <max_requests_batch_bytes_size>{{ clickhouse_keeper_max_batch_size_bytes }}</max_requests_batch_bytes_size>
+            
+            <!-- Maximum time to wait before forcing a batch commit (ms) -->
+            <max_flush_batch_size>{{ clickhouse_keeper_max_flush_batch_size_ms }}</max_flush_batch_size>
+            
+            <!-- ============================================================= -->
+            <!-- COMPRESSION                                                   -->
+            <!-- ============================================================= -->
+            <!-- Compress snapshots and logs (true/false) -->
+            <compress_logs>{{ clickhouse_keeper_compress_logs }}</compress_logs>
+            <compress_snapshots_with_zstd_format>{{ clickhouse_keeper_compress_snapshots }}</compress_snapshots_with_zstd_format>
+            
+            <!-- ============================================================= -->
+            <!-- ADVANCED SETTINGS                                             -->
+            <!-- ============================================================= -->
+            
+            <!-- Forward client requests to leader automatically -->
+            <auto_forwarding>{{ clickhouse_keeper_auto_forwarding }}</auto_forwarding>
+            
+            <!-- Graceful shutdown timeout (milliseconds) -->
+            <shutdown_timeout>{{ clickhouse_keeper_shutdown_timeout_ms }}</shutdown_timeout>
+            
+            <!-- Startup timeout (milliseconds) -->
+            <startup_timeout>{{ clickhouse_keeper_startup_timeout_ms }}</startup_timeout>
+            
+            <!-- Force sync of log to disk (slower but safer) -->
+            <force_sync>{{ clickhouse_keeper_force_sync_log_to_disk }}</force_sync>
+            
+            <!-- Cache latest log entries in memory -->
+            <latest_logs_cache_size_threshold>{{ clickhouse_keeper_latest_logs_cache_entries }}</latest_logs_cache_size_threshold>
+            
+            <!-- Cache commit logs in memory -->
+            <commit_logs_cache_size_threshold>{{ clickhouse_keeper_commit_logs_cache_bytes }}</commit_logs_cache_size_threshold>
+            
+        </coordination_settings>
+
+        <!-- ================================================================= -->
+        <!-- RAFT CLUSTER CONFIGURATION                                        -->
+        <!-- ================================================================= -->
+        <raft_configuration>
+{% for node in groups['clickhouse_keeper_nodes'] | sort %}
+            <server>
+                <!-- Unique ID for this server -->
+                <id>{{ hostvars[node].clickhouse_keeper_server_id }}</id>
+{% if clickhouse_keeper_raft_use_hostnames %} 
+                <!-- Hostname or IP address (must be resolvable by all nodes) -->
+                <hostname>{{ hostvars[node]['ansible_fqdn'] | default(hostvars[node]['ansible_hostname']) }}</hostname>
+{% else %}
+                <!-- Hostname or IP address (must be resolvable by all nodes) -->
+                <hostname>{{ hostvars[node].ansible_default_ipv4.address }}</hostname>
+{% endif %}
+
+                <!-- Port for Raft internal communication (NOT client port) -->
+                <port>{{ clickhouse_keeper_internal_communication_port }}</port>
+                
+                <!-- Optional: Priority for leader election (higher = more likely to be leader) -->
+                <!-- <priority>{{ clickhouse_keeper_leader_election_priority | default(loop.index) }}</priority> -->
+                
+                <!-- Optional: Can this node become a leader? -->
+                <!-- <can_become_leader>{{ clickhouse_keeper_leader_election_can_become_leader | default(true) }}</can_become_leader> -->
+                
+                <!-- Optional: Start as follower (for adding new nodes) -->
+                <!-- <start_as_follower>{{ clickhouse_keeper_leader_election_start_as_follower | default(false) }}</start_as_follower> -->
+            </server>
+{% endfor %}
+        </raft_configuration>
+    </keeper_server>
+
+{% if clickhouse_keeper_tiered_storage_enabled %}
+    <!-- ===================================================================== -->
+    <!-- OPTIONAL: DISK CONFIGURATION FOR TIERED STORAGE                       -->
+    <!-- ===================================================================== -->
+    <storage_configuration>
+        <disks>
+            <log_disk>
+                <type>local</type>
+                <path>{{ clickhouse_keeper_raft_consensus_log_tiered_storage_path }}/</path>
+            </log_disk>
+            <snapshot_disk>
+                <type>local</type>
+                <path>{{ clickhouse_keeper_snapshot_tiered_storage_path }}/</path>
+            </snapshot_disk>
+        </disks>
+    </storage_configuration>
+{% endif %}
+
+{% if clickhouse_keeper_tls_enabled %}
+    <!-- ===================================================================== -->
+    <!-- OPTIONAL: TLS/SSL CONFIGURATION                                       -->
+    <!-- ===================================================================== -->
+    <openssl>
+        <server>
+            <!-- Path to server certificate -->
+            <certificateFile>{{ clickhouse_keeper_tls_cert_file }}</certificateFile>
+            
+            <!-- Path to private key -->
+            <privateKeyFile>{{ clickhouse_keeper_tls_key_file }}</privateKeyFile>
+            
+            <!-- Optional: Diffie-Hellman parameters file -->
+            <!-- <dhParamsFile>{{ clickhouse_keeper_tls_dh_file }}</dhParamsFile> -->
+            
+            <!-- Verification mode: none, relaxed, strict, once -->
+            <verificationMode>{{ clickhouse_keeper_tls_verification_mode }}</verificationMode>
+            
+            <!-- Load default CA certificates -->
+            <loadDefaultCAFile>{{ clickhouse_keeper_tls_load_default_ca }}</loadDefaultCAFile>
+            
+            <!-- Optional: Path to CA certificate file -->
+            <!-- <caConfig>{{ clickhouse_keeper_tls_ca_file }}</caConfig> -->
+            
+            <!-- Cache SSL sessions for performance -->
+            <cacheSessions>{{ clickhouse_keeper_tls_cache_sessions }}</cacheSessions>
+            
+            <!-- Disable old/insecure protocols -->
+            <disableProtocols>{{ clickhouse_keeper_tls_disable_protocols }}</disableProtocols>
+            
+            <!-- Prefer server cipher order -->
+            <preferServerCiphers>{{ clickhouse_keeper_tls_prefer_server_ciphers }}</preferServerCiphers>
+            
+            <!-- Optional: Specific cipher list -->
+            <!-- <cipherList>{{ clickhouse_keeper_tls_cipher_list }}</cipherList> -->
+        </server>
+    </openssl>
+{% endif %}
+
+    <!-- ===================================================================== -->
+    <!-- OPTIONAL: DISTRIBUTED DDL (for internal use)                          -->
+    <!-- ===================================================================== -->
+    <!-- Only needed if Keeper is embedded in ClickHouse Server -->
+    <!-- <distributed_ddl> -->
+    <!--     <path>/clickhouse/task_queue/ddl</path> -->
+    <!-- </distributed_ddl> -->
+
+</clickhouse>

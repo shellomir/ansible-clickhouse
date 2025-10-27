@@ -1,0 +1,4 @@
+**/.ansible/
+/*.md
+!/README.md
+TODOS

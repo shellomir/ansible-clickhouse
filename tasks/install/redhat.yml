@@ -1,0 +1,23 @@
+- name: Clickhouse | Install | Add ClickHouse repository
+  ansible.builtin.yum_repository:
+    name: clickhouse
+    description: ClickHouse Repository
+    baseurl: https://packages.clickhouse.com/rpm/stable/
+    gpgcheck: true
+    gpgkey: https://packages.clickhouse.com/rpm/stable/repodata/repomd.xml.key
+    enabled: true
+    state: present
+
+- name: Clickhouse | Install | Install ClickHouse Keeper packages
+  ansible.builtin.dnf:
+    name: "{{ clickhouse_keeper_packages }}"
+    state: present
+    disable_gpg_check: true
+  when: "'clickhouse_keeper_nodes' in group_names"
+
+- name: Clickhouse | Install | Install ClickHouse Server packages
+  ansible.builtin.dnf:
+    name: "{{ clickhouse_server_packages }}"
+    state: present
+    disable_gpg_check: true
+  when: "'clickhouse_server_nodes' in group_names"

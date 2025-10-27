@@ -1,0 +1,36 @@
+- name: Clickhouse | Configure | Server | Render server_config.xml
+  ansible.builtin.template:
+    src: server_config.xml.j2
+    dest: "{{ clickhouse_server_config_file_path }}"
+    owner: clickhouse
+    group: clickhouse
+    mode: "0644"
+  notify:
+    - Restart clickhouse-server
+
+- name: Clickhouse | Configure | Server | Render users.xml
+  ansible.builtin.template:
+    src: users.xml.j2
+    dest: "{{ clickhouse_server_users_file_path }}"
+    owner: clickhouse
+    group: clickhouse
+    mode: "0600"
+  notify:
+    - Restart clickhouse-server
+
+- name: Clickhouse | Configure | Server | Render Systemd Unit
+  ansible.builtin.template:
+    src: clickhouse-server.service.j2
+    dest: /etc/systemd/system/clickhouse-server.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd daemon
+    - Restart clickhouse-server
+
+- name: Clickhouse | Configure | Server | Ensure Service is Started
+  ansible.builtin.systemd:
+    name: clickhouse-server
+    state: started
+    enabled: true

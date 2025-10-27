@@ -1,0 +1,18 @@
+---
+galaxy_info:
+  author: Alexander Sigachev
+  description: An ansible role to install/configure ClickHouse Cluster 1 shard / 3 replicas / ClickHouse Keeper
+  role_name: clickhouse
+  namespace: shellomir
+
+  license: MIT
+
+  min_ansible_version: 2.18.0
+  platforms:
+    - name: EL
+      versions:
+        - "9"
+  galaxy_tags:
+    - clickhouse
+    - clickhouse-keeper
+dependencies: []

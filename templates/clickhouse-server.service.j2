@@ -1,0 +1,72 @@
+{# Ansible-managed #}
+# ClickHouse Server systemd unit file
+# This service manages the ClickHouse Server process, which provides the database engine
+# for running SQL queries, managing data storage, and serving client connections.
+
+[Unit]
+Description=ClickHouse Server Service (high-performance columnar database)
+Documentation=https://clickhouse.com/docs/en/operations/server-configuration-parameters/settings
+
+# ============================================================================
+# DEPENDENCY MANAGEMENT
+# ============================================================================
+
+# Hard requirement: Network must be online before starting
+Requires=network-online.target
+# Start after
+After=network-online.target time-sync.target
+# Non-blocking requirement
+Wants=time-sync.target
+
+# ============================================================================
+# SERVICE CONFIGURATION
+# ============================================================================
+
+[Service]
+Type=simple
+
+User={{ clickhouse_user }}
+Group={{ clickhouse_group }}
+
+# ============================================================================
+# PROCESS EXECUTION
+# ============================================================================
+
+ExecStart=/usr/bin/clickhouse-server --config={{ clickhouse_server_config_file_path }}
+
+# ============================================================================
+# RESTART AND FAILURE HANDLING
+# ============================================================================
+
+Restart=on-failure
+
+# Delay before restarting
+RestartSec={{ clickhouse_server_systemd_restart_sec | default(10) }}
+
+# Number of restart attempts within interval
+{% if clickhouse_server_systemd_start_limit_burst is defined %}
+StartLimitBurst={{ clickhouse_server_systemd_start_limit_burst }}
+{% endif %}
+
+# Restart rate limiting interval
+{% if clickhouse_server_systemd_start_limit_interval_sec is defined %}
+StartLimitIntervalSec={{ clickhouse_server_systemd_start_limit_interval_sec }}
+{% endif %}
+
+# ============================================================================
+# RESOURCE LIMITS
+# ============================================================================
+
+# File descriptor limit
+LimitNOFILE={{ clickhouse_server_systemd_limit_nofile | default(500000) }}
+
+# Process/thread limit
+LimitNPROC={{ clickhouse_server_systemd_limit_nproc | default(500000) }}
+
+# ============================================================================
+# INSTALL SECTION
+# ============================================================================
+
+[Install]
+# Target to enable this service for
+WantedBy=multi-user.target

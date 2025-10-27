@@ -1,0 +1,890 @@
+{# Ansible-managed #}
+<?xml version="1.0"?>
+<clickhouse>
+    <!-- ===================================================================== -->
+    <!-- LOGGING CONFIGURATION                                                 -->
+    <!-- ===================================================================== -->
+    <logger>
+        <!-- Log levels: trace, debug, information, warning, error, fatal, test -->
+        <level>{{ clickhouse_server_log_level }}</level>
+
+        <!-- Main log file -->
+        <log>{{ clickhouse_server_log_dir }}/{{ clickhouse_server_log_file_main }}</log>
+
+        <!-- Error log file (errors and above) -->
+        <errorlog>{{ clickhouse_server_log_dir }}/{{ clickhouse_server_log_file_error }}</errorlog>
+
+        <!-- Log rotation: file size in bytes (can use K, M, G suffixes) -->
+        <size>{{ clickhouse_server_log_size_bytes }}</size>
+
+        <!-- Number of archived log files to keep -->
+        <count>{{ clickhouse_server_log_file_count }}</count>
+
+{% if clickhouse_server_log_to_console_enabled is defined and clickhouse_server_log_to_console_enabled %}
+        <!-- Log to console (useful for debugging/containers) -->
+        <console>1</console>
+{% endif %}
+    </logger>
+
+    <!-- ===================================================================== -->
+    <!-- DISPLAY NAME (visible in system.clusters and monitoring)             -->
+    <!-- ===================================================================== -->
+    <display_name>{{ clickhouse_server_display_name }}</display_name>
+
+    <!-- ===================================================================== -->
+    <!-- NETWORK CONFIGURATION                                                 -->
+    <!-- ===================================================================== -->
+
+    <!-- Listen on all interfaces. Can be specific IP or :: for IPv6 -->
+    <listen_host>{{ clickhouse_server_listen_host }}</listen_host>
+
+{% if clickhouse_server_listen_reuse_port is defined and clickhouse_server_listen_reuse_port %}
+    <!-- Optional: Reuse port for multiple processes (advanced) -->
+    <listen_reuse_port>1</listen_reuse_port>
+{% endif %}
+
+{% if clickhouse_server_listen_connection_backlog_size is defined %}
+    <!-- Optional: Connection backlog size -->
+    <listen_backlog>{{ clickhouse_server_listen_connection_backlog_size }}</listen_backlog>
+{% endif %}
+
+{% if clickhouse_server_max_connections is defined %}
+    <!-- Maximum number of simultaneous connections -->
+    <max_connections>{{ clickhouse_server_max_connections }}</max_connections>
+{% endif %}
+
+{% if clickhouse_server_keepalive_timeout_sec is defined %}
+    <!-- Keep-alive timeout in seconds -->
+    <keep_alive_timeout>{{ clickhouse_server_keepalive_timeout_sec }}</keep_alive_timeout>
+{% endif %}
+
+    <!-- ===================================================================== -->
+    <!-- PORTS CONFIGURATION                                                   -->
+    <!-- ===================================================================== -->
+
+    <!-- HTTP API port -->
+    <http_port>{{ clickhouse_server_http_port }}</http_port>
+
+    <!-- Native TCP protocol port (for clickhouse-client) -->
+    <tcp_port>{{ clickhouse_server_tcp_port }}</tcp_port>
+
+{% if clickhouse_server_tls_enabled is defined and clickhouse_server_tls_enabled %}
+    <!-- HTTPS port (secure HTTP) -->
+    <https_port>{{ clickhouse_server_https_port }}</https_port>
+
+    <!-- Secure native TCP port -->
+    <tcp_port_secure>{{ clickhouse_server_tcp_port_secure }}</tcp_port_secure>
+{% endif %}
+
+{% if clickhouse_server_mysql_port is defined %}
+    <!-- MySQL protocol compatibility port -->
+    <mysql_port>{{ clickhouse_server_mysql_port }}</mysql_port>
+{% endif %}
+
+{% if clickhouse_server_postgresql_port is defined %}
+    <!-- PostgreSQL protocol compatibility port -->
+    <postgresql_port>{{ clickhouse_server_postgresql_port }}</postgresql_port>
+{% endif %}
+
+    <!-- Inter-server HTTP port for replication -->
+    <interserver_http_port>{{ clickhouse_server_interserver_http_port }}</interserver_http_port>
+
+{% if clickhouse_server_tls_enabled is defined and clickhouse_server_tls_enabled and clickhouse_server_interserver_https_port is defined %}
+    <!-- Secure inter-server HTTP port -->
+    <interserver_https_port>{{ clickhouse_server_interserver_https_port }}</interserver_https_port>
+{% endif %}
+
+{% if clickhouse_server_grpc_port is defined %}
+    <!-- gRPC protocol port -->
+    <grpc_port>{{ clickhouse_server_grpc_port }}</grpc_port>
+{% endif %}
+
+    <!-- ===================================================================== -->
+    <!-- PATHS CONFIGURATION                                                   -->
+    <!-- ===================================================================== -->
+
+    <!-- Base path for data storage -->
+    <path>{{ clickhouse_server_data_base_path }}/</path>
+
+    <!-- Temporary files path -->
+    <tmp_path>{{ clickhouse_server_tmp_path }}/</tmp_path>
+
+    <!-- User files path (for file() table function) -->
+    <user_files_path>{{ clickhouse_server_user_files_path }}/</user_files_path>
+
+    <!-- Format schemas path (Protobuf, CapnProto, etc.) -->
+    <format_schema_path>{{ clickhouse_server_format_schema_path }}/</format_schema_path>
+
+{% if clickhouse_server_user_scripts_path is defined %}
+    <!-- User scripts path (for executable user-defined functions) -->
+    <user_scripts_path>{{ clickhouse_server_user_scripts_path }}/</user_scripts_path>
+{% endif %}
+
+{% if clickhouse_server_user_defined_path is defined %}
+    <!-- User-defined functions path -->
+    <user_defined_path>{{ clickhouse_server_user_defined_path }}/</user_defined_path>
+{% endif %}
+
+{% if clickhouse_server_coredump_path is defined %}
+    <!-- Path for core dumps (useful for debugging crashes) -->
+    <core_path>{{ clickhouse_server_coredump_path }}</core_path>
+{% endif %}
+
+    <!-- ===================================================================== -->
+    <!-- USER CONFIGURATION                                                    -->
+    <!-- ===================================================================== -->
+    <user_directories>
+        <users_xml>
+            <!-- Path to users configuration file -->
+            <path>users.xml</path>
+        </users_xml>
+        <local_directory>
+            <!-- Path for local user configuration -->
+            <path>{{ clickhouse_server_etc_config_dir }}/</path>
+        </local_directory>
+    </user_directories>
+
+    <!-- ===================================================================== -->
+    <!-- CLICKHOUSE KEEPER / ZOOKEEPER CONFIGURATION                           -->
+    <!-- ===================================================================== -->
+    <zookeeper>
+{% for keeper in groups['clickhouse_keeper_nodes'] | sort %}
+        <node>
+{% if clickhouse_keeper_raft_use_hostnames %}
+            <host>{{ hostvars[keeper]['ansible_fqdn'] | default(hostvars[keeper]['ansible_hostname']) }}</host>
+{% else %}
+            <host>{{ hostvars[keeper].ansible_default_ipv4.address }}</host>
+{% endif %}
+            <port>{{ clickhouse_keeper_tcp_port }}</port>
+        </node>
+{% endfor %}
+
+{% if clickhouse_server_zookeeper_session_timeout_ms is defined %}
+        <!-- Session timeout in milliseconds -->
+        <session_timeout_ms>{{ clickhouse_server_zookeeper_session_timeout_ms }}</session_timeout_ms>
+{% endif %}
+
+{% if clickhouse_server_zookeeper_operation_timeout_ms is defined %}
+        <!-- Operation timeout in milliseconds -->
+        <operation_timeout_ms>{{ clickhouse_server_zookeeper_operation_timeout_ms }}</operation_timeout_ms>
+{% endif %}
+
+{% if clickhouse_server_zookeeper_root is defined %}
+        <!-- Optional: ZooKeeper root path for this cluster -->
+        <root>{{ clickhouse_server_zookeeper_root }}</root>
+{% endif %}
+
+{% if clickhouse_server_zookeeper_identity is defined %}
+        <!-- Optional: ZooKeeper authentication identity -->
+        <identity>{{ clickhouse_server_zookeeper_identity }}</identity>
+{% endif %}
+    </zookeeper>
+
+    <!-- ===================================================================== -->
+    <!-- DISTRIBUTED DDL CONFIGURATION                                         -->
+    <!-- ===================================================================== -->
+    <distributed_ddl>
+        <!-- Path in Keeper/ZooKeeper for distributed DDL queue -->
+        <path>{{ clickhouse_server_distributed_ddl_path }}</path>
+
+{% if clickhouse_server_distributed_ddl_profile is defined %}
+        <!-- Profile to use for distributed DDL queries -->
+        <profile>{{ clickhouse_server_distributed_ddl_profile }}</profile>
+{% endif %}
+
+{% if clickhouse_server_distributed_ddl_pool_size is defined %}
+        <!-- Size of the distributed DDL thread pool -->
+        <pool_size>{{ clickhouse_server_distributed_ddl_pool_size }}</pool_size>
+{% endif %}
+
+{% if clickhouse_server_distributed_ddl_task_timeout is defined %}
+        <!-- Timeout for distributed DDL tasks in seconds -->
+        <task_timeout>{{ clickhouse_server_distributed_ddl_task_timeout_sec }}</task_timeout>
+{% endif %}
+
+{% if clickhouse_server_distributed_ddl_cleanup_delay_period is defined %}
+        <!-- Cleanup delay period for old DDL tasks in seconds -->
+        <cleanup_delay_period>{{ clickhouse_server_distributed_ddl_cleanup_delay_period_sec }}</cleanup_delay_period>
+{% endif %}
+
+{% if clickhouse_server_distributed_ddl_max_tasks_in_queue is defined %}
+        <!-- Maximum number of tasks in the DDL queue -->
+        <max_tasks_in_queue>{{ clickhouse_server_distributed_ddl_max_tasks_in_queue }}</max_tasks_in_queue>
+{% endif %}
+    </distributed_ddl>
+
+    <!-- ===================================================================== -->
+    <!-- REMOTE SERVERS (CLUSTER CONFIGURATION)                                -->
+    <!-- ===================================================================== -->
+    <remote_servers>
+        <!-- Cluster: {{ clickhouse_server_cluster_name }} -->
+        <!-- Topology: 1 Shard with {{ groups['clickhouse_server_nodes'] | length }} Replicas -->
+        <{{ clickhouse_server_cluster_name }}>
+            <shard>
+                <!-- Enable internal replication (data replicated automatically) -->
+                <internal_replication>{{ clickhouse_server_cluster_internal_replication_enabled }}</internal_replication>
+
+{% if clickhouse_server_cluster_weight is defined %}
+                <!-- Optional: Shard weight for data distribution -->
+                <weight>{{ clickhouse_server_cluster_weight }}</weight>
+{% endif %}
+
+{% for server in groups['clickhouse_server_nodes'] | sort %}
+                <replica>
+{% if clickhouse_server_use_hostnames is defined and clickhouse_server_use_hostnames %}
+                    <host>{{ hostvars[server]['ansible_fqdn'] | default(hostvars[server]['ansible_hostname']) }}</host>
+{% else %}
+                    <host>{{ hostvars[server].ansible_default_ipv4.address }}</host>
+{% endif %}
+                    <port>{{ clickhouse_server_tcp_port }}</port>
+
+{% if clickhouse_server_cluster_user is defined %}
+                    <!-- User for inter-cluster communication -->
+                    <user>{{ clickhouse_server_cluster_user }}</user>
+{% endif %}
+
+{% if clickhouse_server_cluster_password is defined %}
+                    <!-- Password for inter-cluster communication -->
+                    <password>{{ clickhouse_server_cluster_password }}</password>
+{% endif %}
+
+{% if clickhouse_server_tls_enabled is defined and clickhouse_server_tls_enabled %}
+                    <!-- Use secure connection between replicas -->
+                    <secure>1</secure>
+{% endif %}
+
+{% if clickhouse_server_cluster_compression is defined %}
+                    <!-- Enable compression for inter-cluster communication -->
+                    <compression>{{ clickhouse_server_cluster_compression }}</compression>
+{% endif %}
+
+{% if clickhouse_server_cluster_priority is defined %}
+                    <!-- Optional: Replica priority (higher = preferred for reads) -->
+                    <priority>{{ hostvars[server].clickhouse_server_cluster_priority | default(loop.index) }}</priority>
+{% endif %}
+                </replica>
+{% endfor %}
+            </shard>
+        </{{ clickhouse_server_cluster_name }}>
+
+{% if clickhouse_server_additional_clusters is defined %}
+{% for cluster in clickhouse_server_additional_clusters %}
+        <!-- Additional cluster: {{ cluster.name }} -->
+        <{{ cluster.name }}>
+{% for shard in cluster.shards %}
+            <shard>
+                <internal_replication>{{ shard.internal_replication | default('true') }}</internal_replication>
+{% for replica in shard.replicas %}
+                <replica>
+                    <host>{{ replica.host }}</host>
+                    <port>{{ replica.port | default(clickhouse_server_tcp_port) }}</port>
+{% if replica.user is defined %}
+                    <user>{{ replica.user }}</user>
+{% endif %}
+{% if replica.password is defined %}
+                    <password>{{ replica.password }}</password>
+{% endif %}
+                </replica>
+{% endfor %}
+            </shard>
+{% endfor %}
+        </{{ cluster.name }}>
+{% endfor %}
+{% endif %}
+    </remote_servers>
+
+    <!-- ===================================================================== -->
+    <!-- MACROS (substitution variables for replication)                      -->
+    <!-- ===================================================================== -->
+    <macros>
+        <!-- Shard identifier for this server -->
+        <shard>{{ clickhouse_server_macros_shard }}</shard>
+
+        <!-- Replica identifier for this server -->
+        <replica>{{ clickhouse_server_macros_replica }}</replica>
+
+        <!-- Cluster name -->
+        <cluster>{{ clickhouse_server_cluster_name }}</cluster>
+
+{% if clickhouse_server_macros_additional is defined %}
+{% for key, value in clickhouse_server_macros_additional.items() %}
+        <!-- Custom macro: {{ key }} -->
+        <{{ key }}>{{ value }}</{{ key }}>
+{% endfor %}
+{% endif %}
+    </macros>
+
+    <!-- ===================================================================== -->
+    <!-- DEFAULT REPLICATION PATHS                                             -->
+    <!-- ===================================================================== -->
+
+    <!-- Default path for replicated table metadata in Keeper/ZooKeeper -->
+    <default_replica_path>{{ clickhouse_server_default_replica_path }}</default_replica_path>
+
+    <!-- Default replica name (uses {replica} macro) -->
+    <default_replica_name>{{ clickhouse_server_default_replica_name }}</default_replica_name>
+
+    <!-- ===================================================================== -->
+    <!-- MEMORY & PERFORMANCE SETTINGS                                         -->
+    <!-- ===================================================================== -->
+
+{% if clickhouse_server_max_server_memory_usage is defined %}
+    <!-- Maximum server memory usage (bytes or with K, M, G, T suffixes) -->
+    <max_server_memory_usage>{{ clickhouse_server_max_server_memory_usage }}</max_server_memory_usage>
+{% endif %}
+
+{% if clickhouse_server_max_server_memory_usage_to_ram_ratio is defined %}
+    <!-- Maximum server memory usage as ratio of RAM (0.0 to 1.0) -->
+    <max_server_memory_usage_to_ram_ratio>{{ clickhouse_server_max_server_memory_usage_to_ram_ratio }}</max_server_memory_usage_to_ram_ratio>
+{% endif %}
+
+{% if clickhouse_server_max_concurrent_queries is defined %}
+    <!-- Maximum number of simultaneously processed queries -->
+    <max_concurrent_queries>{{ clickhouse_server_max_concurrent_queries }}</max_concurrent_queries>
+{% endif %}
+
+{% if clickhouse_server_max_concurrent_insert_queries is defined %}
+    <!-- Maximum number of simultaneously processed INSERT queries -->
+    <max_concurrent_insert_queries>{{ clickhouse_server_max_concurrent_insert_queries }}</max_concurrent_insert_queries>
+{% endif %}
+
+{% if clickhouse_server_max_concurrent_select_queries is defined %}
+    <!-- Maximum number of simultaneously processed SELECT queries -->
+    <max_concurrent_select_queries>{{ clickhouse_server_max_concurrent_select_queries }}</max_concurrent_select_queries>
+{% endif %}
+
+{% if clickhouse_server_max_thread_pool_size is defined %}
+    <!-- Size of the global thread pool -->
+    <max_thread_pool_size>{{ clickhouse_server_max_thread_pool_size }}</max_thread_pool_size>
+{% endif %}
+
+{% if clickhouse_server_max_io_thread_pool_size is defined %}
+    <!-- Size of the IO thread pool -->
+    <max_io_thread_pool_size>{{ clickhouse_server_max_io_thread_pool_size }}</max_io_thread_pool_size>
+{% endif %}
+
+{% if clickhouse_server_background_pool_size is defined %}
+    <!-- Number of threads for background operations (merges, mutations) -->
+    <background_pool_size>{{ clickhouse_server_background_pool_size }}</background_pool_size>
+{% endif %}
+
+{% if clickhouse_server_background_move_pool_size is defined %}
+    <!-- Number of threads for background moves between storage policies -->
+    <background_move_pool_size>{{ clickhouse_server_background_move_pool_size }}</background_move_pool_size>
+{% endif %}
+
+{% if clickhouse_server_background_schedule_pool_size is defined %}
+    <!-- Number of threads for background scheduled tasks -->
+    <background_schedule_pool_size>{{ clickhouse_server_background_schedule_pool_size }}</background_schedule_pool_size>
+{% endif %}
+
+{% if clickhouse_server_background_fetches_pool_size is defined %}
+    <!-- Number of threads for background fetches in replication -->
+    <background_fetches_pool_size>{{ clickhouse_server_background_fetches_pool_size }}</background_fetches_pool_size>
+{% endif %}
+
+{% if clickhouse_server_background_common_pool_size is defined %}
+    <!-- Number of threads for background common tasks -->
+    <background_common_pool_size>{{ clickhouse_server_background_common_pool_size }}</background_common_pool_size>
+{% endif %}
+
+{% if clickhouse_server_background_buffer_flush_schedule_pool_size is defined %}
+    <!-- Number of threads for buffer table flushing -->
+    <background_buffer_flush_schedule_pool_size>{{ clickhouse_server_background_buffer_flush_schedule_pool_size }}</background_buffer_flush_schedule_pool_size>
+{% endif %}
+
+{% if clickhouse_server_background_distributed_schedule_pool_size is defined %}
+    <!-- Number of threads for distributed sends -->
+    <background_distributed_schedule_pool_size>{{ clickhouse_server_background_distributed_schedule_pool_size }}</background_distributed_schedule_pool_size>
+{% endif %}
+
+{% if clickhouse_server_background_message_broker_schedule_pool_size is defined %}
+    <!-- Number of threads for message broker (Kafka, RabbitMQ) tasks -->
+    <background_message_broker_schedule_pool_size>{{ clickhouse_server_background_message_broker_schedule_pool_size }}</background_message_broker_schedule_pool_size>
+{% endif %}
+
+{% if clickhouse_server_merge_tree_max_parts_in_total is defined %}
+    <!-- Maximum number of parts in a table (prevents over-sharding) -->
+    <merge_tree>
+        <max_parts_in_total>{{ clickhouse_server_merge_tree_max_parts_in_total }}</max_parts_in_total>
+    </merge_tree>
+{% endif %}
+
+{% if clickhouse_server_mark_cache_size is defined %}
+    <!-- Size of mark cache in bytes -->
+    <mark_cache_size>{{ clickhouse_server_mark_cache_size }}</mark_cache_size>
+{% endif %}
+
+{% if clickhouse_server_uncompressed_cache_size is defined %}
+    <!-- Size of uncompressed cache in bytes (0 = disabled) -->
+    <uncompressed_cache_size>{{ clickhouse_server_uncompressed_cache_size }}</uncompressed_cache_size>
+{% endif %}
+
+{% if clickhouse_server_mmap_cache_size is defined %}
+    <!-- Size of mmap cache in bytes -->
+    <mmap_cache_size>{{ clickhouse_server_mmap_cache_size }}</mmap_cache_size>
+{% endif %}
+
+{% if clickhouse_server_compiled_expression_cache_size is defined %}
+    <!-- Size of compiled expression cache -->
+    <compiled_expression_cache_size>{{ clickhouse_server_compiled_expression_cache_size }}</compiled_expression_cache_size>
+{% endif %}
+
+{% if clickhouse_server_compiled_expression_cache_elements_size is defined %}
+    <!-- Number of elements in compiled expression cache -->
+    <compiled_expression_cache_elements_size>{{ clickhouse_server_compiled_expression_cache_elements_size }}</compiled_expression_cache_elements_size>
+{% endif %}
+
+    <!-- ===================================================================== -->
+    <!-- QUERY SETTINGS                                                        -->
+    <!-- ===================================================================== -->
+
+{% if clickhouse_server_max_query_size is defined %}
+    <!-- Maximum query size in bytes -->
+    <max_query_size>{{ clickhouse_server_max_query_size }}</max_query_size>
+{% endif %}
+
+{% if clickhouse_server_max_ast_depth is defined %}
+    <!-- Maximum AST depth for query parsing -->
+    <max_ast_depth>{{ clickhouse_server_max_ast_depth }}</max_ast_depth>
+{% endif %}
+
+{% if clickhouse_server_max_ast_elements is defined %}
+    <!-- Maximum AST elements for query parsing -->
+    <max_ast_elements>{{ clickhouse_server_max_ast_elements }}</max_ast_elements>
+{% endif %}
+
+{% if clickhouse_server_max_expanded_ast_elements is defined %}
+    <!-- Maximum expanded AST elements -->
+    <max_expanded_ast_elements>{{ clickhouse_server_max_expanded_ast_elements }}</max_expanded_ast_elements>
+{% endif %}
+
+{% if clickhouse_server_query_log_retention_size is defined %}
+    <!-- Query log retention size -->
+    <query_log_retention_size>{{ clickhouse_server_query_log_retention_size }}</query_log_retention_size>
+{% endif %}
+
+{% if clickhouse_server_query_log_retention_time is defined %}
+    <!-- Query log retention time in seconds -->
+    <query_log_retention_time>{{ clickhouse_server_query_log_retention_time }}</query_log_retention_time>
+{% endif %}
+
+    <!-- ===================================================================== -->
+    <!-- COMPRESSION SETTINGS                                                  -->
+    <!-- ===================================================================== -->
+
+{% if clickhouse_server_compression_cases is defined %}
+    <compression>
+{% for case in clickhouse_server_compression_cases %}
+        <case>
+{% if case.min_part_size is defined %}
+            <min_part_size>{{ case.min_part_size }}</min_part_size>
+{% endif %}
+{% if case.min_part_size_ratio is defined %}
+            <min_part_size_ratio>{{ case.min_part_size_ratio }}</min_part_size_ratio>
+{% endif %}
+            <method>{{ case.method }}</method>
+{% if case.level is defined %}
+            <level>{{ case.level }}</level>
+{% endif %}
+        </case>
+{% endfor %}
+    </compression>
+{% endif %}
+
+    <!-- ===================================================================== -->
+    <!-- STORAGE CONFIGURATION                                                 -->
+    <!-- ===================================================================== -->
+
+{% if clickhouse_server_storage_configuration is defined %}
+    <storage_configuration>
+        <disks>
+{% for disk_name, disk_config in clickhouse_server_storage_configuration.disks.items() %}
+            <{{ disk_name }}>
+                <type>{{ disk_config.type }}</type>
+{% if disk_config.path is defined %}
+                <path>{{ disk_config.path }}</path>
+{% endif %}
+{% if disk_config.endpoint is defined %}
+                <endpoint>{{ disk_config.endpoint }}</endpoint>
+{% endif %}
+{% if disk_config.access_key_id is defined %}
+                <access_key_id>{{ disk_config.access_key_id }}</access_key_id>
+{% endif %}
+{% if disk_config.secret_access_key is defined %}
+                <secret_access_key>{{ disk_config.secret_access_key }}</secret_access_key>
+{% endif %}
+{% if disk_config.region is defined %}
+                <region>{{ disk_config.region }}</region>
+{% endif %}
+{% if disk_config.cache_enabled is defined %}
+                <cache_enabled>{{ disk_config.cache_enabled }}</cache_enabled>
+{% endif %}
+{% if disk_config.cache_path is defined %}
+                <cache_path>{{ disk_config.cache_path }}</cache_path>
+{% endif %}
+            </{{ disk_name }}>
+{% endfor %}
+        </disks>
+
+{% if clickhouse_server_storage_configuration.policies is defined %}
+        <policies>
+{% for policy_name, policy_config in clickhouse_server_storage_configuration.policies.items() %}
+            <{{ policy_name }}>
+                <volumes>
+{% for volume in policy_config.volumes %}
+                    <{{ volume.name }}>
+                        <disk>{{ volume.disk }}</disk>
+{% if volume.max_data_part_size is defined %}
+                        <max_data_part_size>{{ volume.max_data_part_size }}</max_data_part_size>
+{% endif %}
+{% if volume.prefer_not_to_merge is defined %}
+                        <prefer_not_to_merge>{{ volume.prefer_not_to_merge }}</prefer_not_to_merge>
+{% endif %}
+                    </{{ volume.name }}>
+{% endfor %}
+                </volumes>
+{% if policy_config.move_factor is defined %}
+                <move_factor>{{ policy_config.move_factor }}</move_factor>
+{% endif %}
+            </{{ policy_name }}>
+{% endfor %}
+        </policies>
+{% endif %}
+    </storage_configuration>
+{% endif %}
+
+    <!-- ===================================================================== -->
+    <!-- SYSTEM TABLES & LOGGING                                               -->
+    <!-- ===================================================================== -->
+
+{% if clickhouse_server_query_log_enabled is defined and clickhouse_server_query_log_enabled %}
+    <!-- Query log configuration -->
+    <query_log>
+        <database>{{ clickhouse_server_query_log_database | default('system') }}</database>
+        <table>{{ clickhouse_server_query_log_table | default('query_log') }}</table>
+{% if clickhouse_server_query_log_partition_by is defined %}
+        <partition_by>{{ clickhouse_server_query_log_partition_by }}</partition_by>
+{% endif %}
+{% if clickhouse_server_query_log_flush_interval_milliseconds is defined %}
+        <flush_interval_milliseconds>{{ clickhouse_server_query_log_flush_interval_milliseconds }}</flush_interval_milliseconds>
+{% endif %}
+{% if clickhouse_server_query_log_engine is defined %}
+        <engine>{{ clickhouse_server_query_log_engine }}</engine>
+{% endif %}
+    </query_log>
+{% endif %}
+
+{% if clickhouse_server_query_thread_log_enabled is defined and clickhouse_server_query_thread_log_enabled %}
+    <!-- Query thread log configuration -->
+    <query_thread_log>
+        <database>{{ clickhouse_server_query_thread_log_database | default('system') }}</database>
+        <table>{{ clickhouse_server_query_thread_log_table | default('query_thread_log') }}</table>
+{% if clickhouse_server_query_thread_log_partition_by is defined %}
+        <partition_by>{{ clickhouse_server_query_thread_log_partition_by }}</partition_by>
+{% endif %}
+{% if clickhouse_server_query_thread_log_flush_interval_milliseconds is defined %}
+        <flush_interval_milliseconds>{{ clickhouse_server_query_thread_log_flush_interval_milliseconds }}</flush_interval_milliseconds>
+{% endif %}
+    </query_thread_log>
+{% endif %}
+
+{% if clickhouse_server_part_log_enabled is defined and clickhouse_server_part_log_enabled %}
+    <!-- Part log (tracks table parts) -->
+    <part_log>
+        <database>{{ clickhouse_server_part_log_database | default('system') }}</database>
+        <table>{{ clickhouse_server_part_log_table | default('part_log') }}</table>
+{% if clickhouse_server_part_log_partition_by is defined %}
+        <partition_by>{{ clickhouse_server_part_log_partition_by }}</partition_by>
+{% endif %}
+{% if clickhouse_server_part_log_flush_interval_milliseconds is defined %}
+        <flush_interval_milliseconds>{{ clickhouse_server_part_log_flush_interval_milliseconds }}</flush_interval_milliseconds>
+{% endif %}
+    </part_log>
+{% endif %}
+
+{% if clickhouse_server_trace_log_enabled is defined and clickhouse_server_trace_log_enabled %}
+    <!-- Trace log for profiling -->
+    <trace_log>
+        <database>{{ clickhouse_server_trace_log_database | default('system') }}</database>
+        <table>{{ clickhouse_server_trace_log_table | default('trace_log') }}</table>
+{% if clickhouse_server_trace_log_partition_by is defined %}
+        <partition_by>{{ clickhouse_server_trace_log_partition_by }}</partition_by>
+{% endif %}
+{% if clickhouse_server_trace_log_flush_interval_milliseconds is defined %}
+        <flush_interval_milliseconds>{{ clickhouse_server_trace_log_flush_interval_milliseconds }}</flush_interval_milliseconds>
+{% endif %}
+    </trace_log>
+{% endif %}
+
+{% if clickhouse_server_metric_log_enabled is defined and clickhouse_server_metric_log_enabled %}
+    <!-- Metric log for system metrics -->
+    <metric_log>
+        <database>{{ clickhouse_server_metric_log_database | default('system') }}</database>
+        <table>{{ clickhouse_server_metric_log_table | default('metric_log') }}</table>
+{% if clickhouse_server_metric_log_collect_interval_milliseconds is defined %}
+        <collect_interval_milliseconds>{{ clickhouse_server_metric_log_collect_interval_milliseconds }}</collect_interval_milliseconds>
+{% endif %}
+{% if clickhouse_server_metric_log_flush_interval_milliseconds is defined %}
+        <flush_interval_milliseconds>{{ clickhouse_server_metric_log_flush_interval_milliseconds }}</flush_interval_milliseconds>
+{% endif %}
+    </metric_log>
+{% endif %}
+
+{% if clickhouse_server_asynchronous_metric_log_enabled is defined and clickhouse_server_asynchronous_metric_log_enabled %}
+    <!-- Asynchronous metric log -->
+    <asynchronous_metric_log>
+        <database>{{ clickhouse_server_asynchronous_metric_log_database | default('system') }}</database>
+        <table>{{ clickhouse_server_asynchronous_metric_log_table | default('asynchronous_metric_log') }}</table>
+{% if clickhouse_server_asynchronous_metric_log_flush_interval_milliseconds is defined %}
+        <flush_interval_milliseconds>{{ clickhouse_server_asynchronous_metric_log_flush_interval_milliseconds }}</flush_interval_milliseconds>
+{% endif %}
+    </asynchronous_metric_log>
+{% endif %}
+
+{% if clickhouse_server_crash_log_enabled is defined and clickhouse_server_crash_log_enabled %}
+    <!-- Crash log -->
+    <crash_log>
+        <database>{{ clickhouse_server_crash_log_database | default('system') }}</database>
+        <table>{{ clickhouse_server_crash_log_table | default('crash_log') }}</table>
+{% if clickhouse_server_crash_log_partition_by is defined %}
+        <partition_by>{{ clickhouse_server_crash_log_partition_by }}</partition_by>
+{% endif %}
+    </crash_log>
+{% endif %}
+
+{% if clickhouse_server_session_log_enabled is defined and clickhouse_server_session_log_enabled %}
+    <!-- Session log -->
+    <session_log>
+        <database>{{ clickhouse_server_session_log_database | default('system') }}</database>
+        <table>{{ clickhouse_server_session_log_table | default('session_log') }}</table>
+{% if clickhouse_server_session_log_partition_by is defined %}
+        <partition_by>{{ clickhouse_server_session_log_partition_by }}</partition_by>
+{% endif %}
+{% if clickhouse_server_session_log_flush_interval_milliseconds is defined %}
+        <flush_interval_milliseconds>{{ clickhouse_server_session_log_flush_interval_milliseconds }}</flush_interval_milliseconds>
+{% endif %}
+    </session_log>
+{% endif %}
+
+    <!-- ===================================================================== -->
+    <!-- PROMETHEUS METRICS (OPTIONAL)                                         -->
+    <!-- ===================================================================== -->
+
+{% if clickhouse_server_prometheus_enabled is defined and clickhouse_server_prometheus_enabled %}
+    <prometheus>
+        <endpoint>{{ clickhouse_server_prometheus_endpoint }}</endpoint>
+        <port>{{ clickhouse_server_prometheus_port }}</port>
+        <metrics>{{ clickhouse_server_prometheus_metrics_enabled | default('true') }}</metrics>
+        <asynchronous_metrics>{{ clickhouse_server_prometheus_asynchronous_metrics_enabled | default('true') }}</asynchronous_metrics>
+        <events>{{ clickhouse_server_prometheus_events_enabled | default('true') }}</events>
+        <errors>{{ clickhouse_server_prometheus_errors_enabled | default('true') }}</errors>
+{% if clickhouse_server_prometheus_expose_metrics is defined %}
+        <expose_metrics>{{ clickhouse_server_prometheus_expose_metrics }}</expose_metrics>
+{% endif %}
+    </prometheus>
+{% endif %}
+
+    <!-- ===================================================================== -->
+    <!-- OPENTELEMETRY (OPTIONAL)                                              -->
+    <!-- ===================================================================== -->
+
+{% if clickhouse_server_opentelemetry_enabled is defined and clickhouse_server_opentelemetry_enabled %}
+    <opentelemetry>
+        <enabled>true</enabled>
+        <endpoint>{{ clickhouse_server_opentelemetry_endpoint }}</endpoint>
+{% if clickhouse_server_opentelemetry_protocol is defined %}
+        <protocol>{{ clickhouse_server_opentelemetry_protocol }}</protocol>
+{% endif %}
+    </opentelemetry>
+{% endif %}
+
+    <!-- ===================================================================== -->
+    <!-- TLS/SSL CONFIGURATION (OPTIONAL)                                      -->
+    <!-- ===================================================================== -->
+
+{% if clickhouse_server_tls_enabled is defined and clickhouse_server_tls_enabled %}
+    <openSSL>
+        <server>
+            <!-- Path to server certificate -->
+            <certificateFile>{{ clickhouse_server_tls_cert_file }}</certificateFile>
+
+            <!-- Path to private key -->
+            <privateKeyFile>{{ clickhouse_server_tls_key_file }}</privateKeyFile>
+
+{% if clickhouse_server_tls_dh_params_file is defined %}
+            <!-- Optional: Diffie-Hellman parameters file -->
+            <dhParamsFile>{{ clickhouse_server_tls_dh_params_file }}</dhParamsFile>
+{% endif %}
+
+            <!-- Verification mode: none, relaxed, strict, once -->
+            <verificationMode>{{ clickhouse_server_tls_verification_mode | default('none') }}</verificationMode>
+
+            <!-- Load default CA certificates -->
+            <loadDefaultCAFile>{{ clickhouse_server_tls_load_default_ca | default('true') }}</loadDefaultCAFile>
+
+{% if clickhouse_server_tls_ca_file is defined %}
+            <!-- Optional: Path to CA certificate file -->
+            <caConfig>{{ clickhouse_server_tls_ca_file }}</caConfig>
+{% endif %}
+
+            <!-- Cache SSL sessions for performance -->
+            <cacheSessions>{{ clickhouse_server_tls_cache_sessions | default('true') }}</cacheSessions>
+
+            <!-- Disable old/insecure protocols -->
+            <disableProtocols>{{ clickhouse_server_tls_disable_protocols | default('sslv2,sslv3') }}</disableProtocols>
+
+            <!-- Prefer server cipher order -->
+            <preferServerCiphers>{{ clickhouse_server_tls_prefer_server_ciphers | default('true') }}</preferServerCiphers>
+
+{% if clickhouse_server_tls_cipher_list is defined %}
+            <!-- Optional: Specific cipher list -->
+            <cipherList>{{ clickhouse_server_tls_cipher_list }}</cipherList>
+{% endif %}
+
+{% if clickhouse_server_tls_require_tls is defined %}
+            <!-- Require TLS for all connections -->
+            <requireTLSv1>{{ clickhouse_server_tls_require_tls }}</requireTLSv1>
+{% endif %}
+        </server>
+
+{% if clickhouse_server_tls_client_config is defined and clickhouse_server_tls_client_config %}
+        <client>
+            <!-- Client-side TLS configuration (for outgoing connections) -->
+            <loadDefaultCAFile>{{ clickhouse_server_tls_client_load_default_ca | default('true') }}</loadDefaultCAFile>
+{% if clickhouse_server_tls_client_ca_file is defined %}
+            <caConfig>{{ clickhouse_server_tls_client_ca_file }}</caConfig>
+{% endif %}
+            <cacheSessions>{{ clickhouse_server_tls_client_cache_sessions | default('true') }}</cacheSessions>
+            <disableProtocols>{{ clickhouse_server_tls_client_disable_protocols | default('sslv2,sslv3') }}</disableProtocols>
+            <preferServerCiphers>{{ clickhouse_server_tls_client_prefer_server_ciphers | default('false') }}</preferServerCiphers>
+{% if clickhouse_server_tls_client_verification_mode is defined %}
+            <verificationMode>{{ clickhouse_server_tls_client_verification_mode }}</verificationMode>
+{% endif %}
+{% if clickhouse_server_tls_client_cipher_list is defined %}
+            <cipherList>{{ clickhouse_server_tls_client_cipher_list }}</cipherList>
+{% endif %}
+        </client>
+{% endif %}
+    </openSSL>
+{% endif %}
+
+    <!-- ===================================================================== -->
+    <!-- TIMEZONE                                                              -->
+    <!-- ===================================================================== -->
+
+{% if clickhouse_server_timezone is defined %}
+    <!-- Server timezone -->
+    <timezone>{{ clickhouse_server_timezone }}</timezone>
+{% endif %}
+
+    <!-- ===================================================================== -->
+    <!-- ADVANCED SETTINGS                                                     -->
+    <!-- ===================================================================== -->
+
+{% if clickhouse_server_builtin_dictionaries_reload_interval is defined %}
+    <!-- Reload interval for built-in dictionaries (seconds) -->
+    <builtin_dictionaries_reload_interval>{{ clickhouse_server_builtin_dictionaries_reload_interval }}</builtin_dictionaries_reload_interval>
+{% endif %}
+
+{% if clickhouse_server_dictionaries_config is defined %}
+    <!-- External dictionaries configuration path -->
+    <dictionaries_config>{{ clickhouse_server_dictionaries_config }}</dictionaries_config>
+{% endif %}
+
+{% if clickhouse_server_user_defined_executable_functions_config is defined %}
+    <!-- User-defined executable functions configuration -->
+    <user_defined_executable_functions_config>{{ clickhouse_server_user_defined_executable_functions_config }}</user_defined_executable_functions_config>
+{% endif %}
+
+{% if clickhouse_server_max_table_size_to_drop is defined %}
+    <!-- Maximum table size to allow DROP (bytes, 0 = unlimited) -->
+    <max_table_size_to_drop>{{ clickhouse_server_max_table_size_to_drop }}</max_table_size_to_drop>
+{% endif %}
+
+{% if clickhouse_server_max_partition_size_to_drop is defined %}
+    <!-- Maximum partition size to allow DROP (bytes, 0 = unlimited) -->
+    <max_partition_size_to_drop>{{ clickhouse_server_max_partition_size_to_drop }}</max_partition_size_to_drop>
+{% endif %}
+
+{% if clickhouse_server_shutdown_wait_unfinished_queries is defined %}
+    <!-- Wait for unfinished queries on shutdown -->
+    <shutdown_wait_unfinished_queries>{{ clickhouse_server_shutdown_wait_unfinished_queries }}</shutdown_wait_unfinished_queries>
+{% endif %}
+
+{% if clickhouse_server_shutdown_wait_unfinished is defined %}
+    <!-- Seconds to wait for unfinished work on shutdown -->
+    <shutdown_wait_unfinished>{{ clickhouse_server_shutdown_wait_unfinished }}</shutdown_wait_unfinished>
+{% endif %}
+
+{% if clickhouse_server_max_database_num_to_warn is defined %}
+    <!-- Warn when database count exceeds this number -->
+    <max_database_num_to_warn>{{ clickhouse_server_max_database_num_to_warn }}</max_database_num_to_warn>
+{% endif %}
+
+{% if clickhouse_server_max_table_num_to_warn is defined %}
+    <!-- Warn when table count exceeds this number -->
+    <max_table_num_to_warn>{{ clickhouse_server_max_table_num_to_warn }}</max_table_num_to_warn>
+{% endif %}
+
+{% if clickhouse_server_max_part_num_to_warn is defined %}
+    <!-- Warn when part count exceeds this number -->
+    <max_part_num_to_warn>{{ clickhouse_server_max_part_num_to_warn }}</max_part_num_to_warn>
+{% endif %}
+
+{% if clickhouse_server_interserver_http_credentials_allow_empty is defined %}
+    <!-- Allow empty credentials for inter-server HTTP -->
+    <interserver_http_credentials_allow_empty>{{ clickhouse_server_interserver_http_credentials_allow_empty }}</interserver_http_credentials_allow_empty>
+{% endif %}
+
+{% if clickhouse_server_interserver_http_host is defined %}
+    <!-- Inter-server HTTP host (for multi-homed servers) -->
+    <interserver_http_host>{{ clickhouse_server_interserver_http_host }}</interserver_http_host>
+{% endif %}
+
+{% if clickhouse_server_listen_try is defined %}
+    <!-- Try to listen even if address is already in use -->
+    <listen_try>{{ clickhouse_server_listen_try }}</listen_try>
+{% endif %}
+
+{% if clickhouse_server_disable_internal_dns_cache is defined %}
+    <!-- Disable internal DNS cache -->
+    <disable_internal_dns_cache>{{ clickhouse_server_disable_internal_dns_cache }}</disable_internal_dns_cache>
+{% endif %}
+
+{% if clickhouse_server_dns_cache_update_period is defined %}
+    <!-- DNS cache update period in seconds -->
+    <dns_cache_update_period>{{ clickhouse_server_dns_cache_update_period }}</dns_cache_update_period>
+{% endif %}
+
+{% if clickhouse_server_tcp_keep_alive_timeout is defined %}
+    <!-- TCP keep-alive timeout in seconds -->
+    <tcp_keep_alive_timeout>{{ clickhouse_server_tcp_keep_alive_timeout }}</tcp_keep_alive_timeout>
+{% endif %}
+
+{% if clickhouse_server_validate_tcp_user_limit is defined %}
+    <!-- Validate TCP user connection limit -->
+    <validate_tcp_user_limit>{{ clickhouse_server_validate_tcp_user_limit }}</validate_tcp_user_limit>
+{% endif %}
+
+{% if clickhouse_server_send_crash_reports_enabled is defined %}
+    <!-- Send crash reports to ClickHouse -->
+    <send_crash_reports>
+        <enabled>{{ clickhouse_server_send_crash_reports_enabled }}</enabled>
+{% if clickhouse_server_send_crash_reports_endpoint is defined %}
+        <endpoint>{{ clickhouse_server_send_crash_reports_endpoint }}</endpoint>
+{% endif %}
+{% if clickhouse_server_send_crash_reports_anonymize is defined %}
+        <anonymize>{{ clickhouse_server_send_crash_reports_anonymize }}</anonymize>
+{% endif %}
+    </send_crash_reports>
+{% endif %}
+
+{% if clickhouse_server_include_from is defined %}
+    <!-- Include configuration from external files -->
+{% for include_file in clickhouse_server_include_from %}
+    <include_from>{{ include_file }}</include_from>
+{% endfor %}
+{% endif %}
+
+</clickhouse>

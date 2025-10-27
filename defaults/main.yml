@@ -1,0 +1,243 @@
+clickhouse_user: clickhouse
+clickhouse_group: "{{ clickhouse_user }}"
+
+clickhouse_version: "25.9.3.48-1"
+
+# -----------------------------------------------------------------------------
+# ClickHouse Keeper Settings
+# -----------------------------------------------------------------------------
+
+clickhouse_keeper_tcp_port: 9181
+clickhouse_keeper_internal_communication_port: 9234
+
+# ClickHouse Keeper :: Directories ----------------------------------
+clickhouse_keeper_etc_config_dir: /etc/clickhouse-keeper
+clickhouse_keeper_etc_config_dropin_dir: "{{ clickhouse_keeper_etc_config_dir }}/config.d"
+
+# ClickHouse Keeper :: TLS ------------------------------------------
+clickhouse_keeper_tls_enabled: false
+clickhouse_keeper_tls_cert_file: "{{ clickhouse_keeper_etc_config_dir }}/tls/server.crt"
+clickhouse_keeper_tls_key_file: "{{ clickhouse_keeper_etc_config_dir }}/tls/server.key"
+clickhouse_keeper_tls_dh_file: "{{ clickhouse_keeper_etc_config_dir }}tls/dhparam.pem"
+clickhouse_keeper_tls_verification_mode: none # none, optional, required
+clickhouse_keeper_tls_load_default_ca: true
+clickhouse_keeper_tls_ca_file: /etc/clickhouse-keeper/tls/ca.crt
+clickhouse_keeper_tls_cache_sessions: true
+clickhouse_keeper_tls_disable_protocols: "sslv2,sslv3"
+clickhouse_keeper_tls_prefer_server_ciphers: true
+clickhouse_keeper_tls_cipher_list: "HIGH:!aNULL:!MD5"
+
+# ClickHouse Keeper :: Logging --------------------------------------
+clickhouse_keeper_log_level: information # TODO: Assertable, critical, error, warning, notice, information, debug, trace
+clickhouse_keeper_log_dir: /var/log/clickhouse-keeper
+clickhouse_keeper_log_file_main: clickhouse-keeper.log
+clickhouse_keeper_log_file_error: clickhouse-keeper.err.log
+clickhouse_keeper_log_size: 1000M
+clickhouse_keeper_log_files_count: 10
+clickhouse_keeper_log_to_console: false
+
+# ClickHouse Keeper :: Network --------------------------------------
+clickhouse_keeper_listen_host: 0.0.0.0
+clickhouse_keeper_listen_reuse_port: false
+clickhouse_keeper_listen_connection_backlog_size: 4096
+clickhouse_keeper_max_connections: 4096
+
+# ClickHouse Keeper :: Paths ----------------------------------------
+clickhouse_keeper_data_base_path: /var/lib/clickhouse-keeper
+clickhouse_keeper_coredump_path: "{{ clickhouse_keeper_data_base_path }}/cores"
+clickhouse_keeper_tmp_path: "{{ clickhouse_keeper_data_base_path }}/tmp"
+
+# ClickHouse Keeper :: Storage --------------------------------------
+clickhouse_keeper_raft_consensus_log_storage_path: "{{ clickhouse_keeper_data_base_path }}/coordination/log"
+clickhouse_keeper_snapshot_storage_path: "{{ clickhouse_keeper_data_base_path }}/coordination/snapshots"
+# ClickHouse Keeper :: Storage :: Tiered -----------------------
+clickhouse_keeper_tiered_storage_enabled: false
+# ClickHouse Keeper :: Storage :: Tiered :: If Enabled ---------
+clickhouse_keeper_raft_consensus_log_tiered_storage_path: ""
+clickhouse_keeper_snapshot_tiered_storage_path: ""
+
+# ClickHouse Keeper :: Coordination ---------------------------------
+clickhouse_keeper_operation_timeout_ms: 10000
+clickhouse_keeper_session_timeout_ms: 30000
+clickhouse_keeper_min_session_timeout_ms: 10000
+clickhouse_keeper_dead_session_check_period_ms: 500
+# ClickHouse Keeper :: Coordination :: Raft --------------------
+clickhouse_keeper_raft_heartbeat_interval_ms: 500
+clickhouse_keeper_raft_election_timeout_lower_bound_ms: 1000
+clickhouse_keeper_raft_election_timeout_upper_bound_ms: 2000
+clickhouse_keeper_raft_use_hostnames: false # false: use ansible default IP address, # true: use inventory_hostname or ansible_hostname
+# ClickHouse Keeper :: Coordination :: Logs --------------------
+clickhouse_keeper_raft_logs_level: information # TODO: Assertable, critical, error, warning, notice, information, debug, trace
+clickhouse_keeper_raft_logs_rotate_interval_records: 100000
+clickhouse_keeper_raft_logs_items_reserved: 100000
+clickhouse_keeper_raft_logs_snapshot_distance_records: 100000
+clickhouse_keeper_raft_logs_snapshots_to_keep: 3
+clickhouse_keeper_raft_logs_stale_log_gap: 10000
+clickhouse_keeper_raft_logs_fresh_log_gap: 200
+# ClickHouse Keeper :: Coordination :: Performance Tuning ------
+clickhouse_keeper_max_requests_batch_size: 100
+clickhouse_keeper_max_request_queue_size_count: 100000
+clickhouse_keeper_max_requests_append_size_count: 100
+clickhouse_keeper_max_batch_size_bytes: 102400
+clickhouse_keeper_max_flush_batch_size_ms: 1000
+# ClickHouse Keeper :: Coordination :: Raft Compression --------
+clickhouse_keeper_compress_logs: true
+clickhouse_keeper_compress_snapshots: true
+# ClickHouse Keeper :: Coordination :: Advanced ----------------
+clickhouse_keeper_auto_forwarding: true
+clickhouse_keeper_shutdown_timeout_ms: 5000
+clickhouse_keeper_startup_timeout_ms: 240000
+clickhouse_keeper_force_sync_log_to_disk: true
+clickhouse_keeper_latest_logs_cache_entries: 1073741824
+clickhouse_keeper_commit_logs_cache_bytes: 524288000
+
+# ClickHouse Keeper :: Systemd Unit ---------------------------------
+clickhouse_keeper_config_file_path: "{{ clickhouse_keeper_etc_config_dir }}/keeper_config.xml"
+clickhouse_keeper_systemd_restart_sec: 10
+clickhouse_keeper_systemd_limit_nofile: 500000
+clickhouse_keeper_systemd_limit_nproc: 500000
+
+# ClickHouse Keeper :: Prometheus -----------------------------------
+# ClickHouse Keeper :: Prometheus :: Toggle On or Off -----
+clickhouse_keeper_prometheus_enabled: true
+# ClickHouse Keeper :: Prometheus :: Settings -------------
+clickhouse_keeper_prometheus_endpoint: /metrics
+clickhouse_keeper_prometheus_port: 9363
+clickhouse_keeper_prometheus_metrics_enabled: true
+clickhouse_keeper_prometheus_asynchronous_metrics_enabled: true
+clickhouse_keeper_prometheus_events_enabled: true
+clickhouse_keeper_prometheus_errors_enabled: true
+# -----------------------------------------------------------------------------
+# ClickHouse Server Settings
+# -----------------------------------------------------------------------------
+
+clickhouse_server_cluster_name: clickhouse_cluster
+
+clickhouse_server_log_level: information # TODO: Assertable, critical, error, warning, notice, information, debug, trace
+clickhouse_server_log_dir: /var/log/clickhouse-server
+clickhouse_server_log_file_main: clickhouse-server.log
+clickhouse_server_log_file_error: clickhouse-server.err.log
+clickhouse_server_log_size_bytes: 100M
+clickhouse_server_log_to_console_enabled: false
+clickhouse_server_log_file_count: 10
+clickhouse_server_display_name: "{{ ansible_hostname }}"
+
+# ClickHouse Server :: Network --------------------------------------
+clickhouse_server_listen_host: 0.0.0.0
+clickhouse_server_listen_reuse_port: false
+clickhouse_server_listen_connection_backlog_size: 4096
+clickhouse_server_max_connections: 4096
+clickhouse_server_keep_alive_timeout_sec: 30
+clickhouse_server_http_port: 8123
+clickhouse_server_tcp_port: 9000
+clickhouse_server_mysql_port: 9004
+clickhouse_server_postgresql_port: 9005
+clickhouse_server_interserver_http_port: 9009
+clickhouse_server_grpc_port: 9100
+
+# ClickHouse Server :: TLS ------------------------------------------
+clickhouse_server_tls_enabled: false
+clickhouse_server_https_port: 8443
+clickhouse_server_tcp_port_secure: 9440
+clickhouse_server_interserver_https_port: 9010
+clickhouse_server_tls_cert_file: "{{ clickhouse_server_etc_config_dir }}/tls/server.crt"
+clickhouse_server_tls_key_file: "{{ clickhouse_server_etc_config_dir }}/tls/server.key"
+clickhouse_server_tls_dh_file: "{{ clickhouse_server_etc_config_dir }}tls/dhparam.pem"
+clickhouse_server_tls_verification_mode: none # none, optional, required
+clickhouse_server_tls_load_default_ca: true
+clickhouse_server_tls_ca_file: /etc/clickhouse-server/tls/ca.crt
+clickhouse_server_tls_cache_sessions: true
+clickhouse_server_tls_disable_protocols: "sslv2,sslv3"
+clickhouse_server_tls_prefer_server_ciphers: true
+clickhouse_server_tls_cipher_list: "HIGH:!aNULL:!MD5"
+
+# ClickHouse Server :: Paths ----------------------------------------
+clickhouse_server_data_base_path: /var/lib/clickhouse
+clickhouse_server_tmp_path: "{{ clickhouse_keeper_data_base_path }}/tmp"
+clickhouse_server_user_files_path: "{{ clickhouse_server_data_base_path }}/user_files"
+clickhouse_server_format_schema_path: "{{ clickhouse_server_data_base_path }}/format_schemas"
+clickhouse_server_user_scripts_path: "{{ clickhouse_server_data_base_path }}/user_scripts"
+clickhouse_server_user_defined_path: "{{ clickhouse_server_data_base_path }}/user_defined"
+clickhouse_server_local_user_directory_path: "{{ clickhouse_server_data_base_path }}/access"
+clickhouse_server_coredump_path: "{{ clickhouse_server_data_base_path }}/cores"
+
+clickhouse_server_etc_config_dir: /etc/clickhouse-server
+clickhouse_server_etc_config_dropin_dir: "{{ clickhouse_keeper_etc_config_dir }}/config.d"
+clickhouse_server_etc_users_dropin_dir: "{{ clickhouse_keeper_etc_config_dir }}/users.d"
+clickhouse_server_config_file_path: "{{ clickhouse_server_etc_config_dir }}/config.xml"
+clickhouse_server_users_file_path: "{{ clickhouse_server_etc_config_dir }}/users.xml"
+
+# ClickHouse Server :: Keeper Integration ---------------------------
+clickhouse_server_zookeeper_session_timeout_ms: 30000
+clickhouse_server_zookeeper_operation_timeout_ms: 10000
+
+# ClickHouse Server :: Distributed DDL ------------------------------
+clickhouse_server_distributed_ddl_path: /clickhouse/task_queue/ddl
+clickhouse_server_distributed_ddl_profile: default
+clickhouse_server_distributed_ddl_pool_size: 1
+clickhouse_server_distributed_ddl_task_timeout_sec: 180
+clickhouse_server_distributed_ddl_cleanup_delay_period_sec: 60
+clickhouse_server_distributed_ddl_max_tasks_in_queue: 1000
+
+# ClickHouse Server :: Cluster User and Password --------------------
+clickhouse_server_cluster_user: clikhouse_cluster_user
+clickhouse_server_cluster_password: my_secure_password
+
+# ClickHouse Server :: Macros ---------------------------------------
+clickhouse_server_macros_shard: "01"
+clickhouse_server_macros_replica: "{{ ansible_hostname }}"
+
+clickhouse_server_default_replica_path: "/clickhouse/tables/{shard}/{database}/{table}"
+clickhouse_server_default_replica_name: "{replica}"
+
+clickhouse_server_cluster_internal_replication_enabled: true
+
+# -----------------------------------------------------------------------------
+# ClickHouse Server :: Users, Profiles, and Quotas
+# -----------------------------------------------------------------------------
+
+# ClickHouse Server :: Users Configuration ---------------------------
+clickhouse_server_users:
+  - name: default
+    password: "" # Empty password for testing (localhost only)
+    networks:
+      - "::1"
+      - "127.0.0.1"
+    profile: default
+    quota: default
+    access_management: true
+  - name: "{{ clickhouse_server_cluster_user }}"
+    password: "{{ clickhouse_server_cluster_password }}"
+    networks:
+      - "0.0.0.0/0" # Allow from any network for cluster replication
+    profile: default
+    quota: default
+    access_management: false
+
+# ClickHouse Server :: Profiles Configuration ------------------------
+clickhouse_server_profiles:
+  - name: default
+    max_memory_usage: 10000000000 # 10 GB
+    max_memory_usage_for_user: 20000000000 # 20 GB total per user
+    max_execution_time: 300 # 5 minutes
+    max_threads: 8
+    allow_ddl: true
+    allow_introspection_functions: true
+  - name: readonly
+    readonly: 1
+    max_memory_usage: 5000000000 # 5 GB
+    max_execution_time: 60 # 1 minute
+    max_threads: 4
+    allow_ddl: false
+    allow_introspection_functions: false
+
+# ClickHouse Server :: Quotas Configuration --------------------------
+clickhouse_server_quotas:
+  - name: default
+    intervals:
+      - duration: 3600 # 1 hour
+        queries: 0 # 0 = unlimited
+        errors: 0
+        result_rows: 0
+        read_rows: 0
+        execution_time: 0

@@ -1,0 +1,13 @@
+- name: Reload systemd daemon
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Restart clickhouse-keeper
+  ansible.builtin.systemd:
+    name: clickhouse-keeper
+    state: restarted
+
+- name: Restart clickhouse-server
+  ansible.builtin.systemd:
+    name: clickhouse-server
+    state: restarted

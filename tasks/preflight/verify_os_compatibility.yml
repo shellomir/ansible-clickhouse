@@ -1,0 +1,19 @@
+---
+- name: Clickhouse | Verfify OS Compatibility | OS Version
+  ansible.builtin.assert:
+    that:
+      - ansible_os_family in role_supported_os.keys()
+    fail_msg: >-
+      OS family '{{ ansible_os_family }}' is not supported.
+      Supported OS families: {{ role_supported_os.keys() | list | join(', ') }}
+    success_msg: "OS family '{{ ansible_os_family }}' is supported"
+
+- name: Clickhouse | Verfify OS Compatibility | OS Version
+  ansible.builtin.assert:
+    that:
+      - ansible_distribution_version in role_supported_os[ansible_os_family] or
+        ansible_distribution_major_version in role_supported_os[ansible_os_family]
+    fail_msg: >-
+      {{ ansible_distribution }} version '{{ ansible_distribution_version }}' is not supported.
+      Supported versions for {{ ansible_os_family }}: {{ role_supported_os[ansible_os_family] | join(', ') }}
+    success_msg: "{{ ansible_distribution }} version '{{ ansible_distribution_version }}' is supported"

@@ -1,0 +1,15 @@
+all:
+  children:
+    clickhouse_server_nodes:
+      hosts:
+        clickhouse_node_1:
+        clickhouse_node_2:
+        clickhouse_node_3:
+    clickhouse_keeper_nodes:
+      hosts:
+        clickhouse_node_4:
+          clickhouse_keeper_server_id: 1
+        clickhouse_node_5:
+          clickhouse_keeper_server_id: 2
+        clickhouse_node_6:
+          clickhouse_keeper_server_id: 3

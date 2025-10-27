@@ -1,0 +1,24 @@
+---
+# vars file for clickhouse
+
+# Supported OS families and versions
+role_supported_os:
+  RedHat:
+    - "9"
+  # Debian:
+  #   - "10"
+  #   - "11"
+  #   - "12"
+  # Ubuntu:
+  #   - "20.04"
+  #   - "22.04"
+  #   - "24.04"
+
+clickhouse_keeper_packages:
+  - "clickhouse-common-static-{{ clickhouse_version }}"
+  - "clickhouse-keeper-{{ clickhouse_version }}"
+
+clickhouse_server_packages:
+  - "clickhouse-common-static-{{ clickhouse_version }}"
+  - "clickhouse-server-{{ clickhouse_version }}"
+  - "clickhouse-client-{{ clickhouse_version }}"

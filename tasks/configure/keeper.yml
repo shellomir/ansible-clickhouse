@@ -1,0 +1,26 @@
+- name: Clickhouse | Configure | Keeper | Render keeper_config.xml
+  ansible.builtin.template:
+    src: keeper_config.xml.j2
+    dest: "{{ clickhouse_keeper_config_file_path }}"
+    owner: clickhouse
+    group: clickhouse
+    mode: "0644"
+  notify:
+    - Restart clickhouse-keeper
+
+- name: Clickhouse | Configure | Keeper | Render Systemd Unit
+  ansible.builtin.template:
+    src: clickhouse-keeper.service.j2
+    dest: /etc/systemd/system/clickhouse-keeper.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd daemon
+    - Restart clickhouse-keeper
+
+- name: Clickhouse | Configure | Keeper | Ensure Service is Started
+  ansible.builtin.systemd:
+    name: clickhouse-keeper
+    state: started
+    enabled: true

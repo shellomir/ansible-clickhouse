@@ -1,0 +1,72 @@
+{# Ansible-managed #}
+# ClickHouse Keeper systemd unit file
+# This service manages the ClickHouse Keeper process, which provides distributed coordination
+# for ClickHouse clusters (similar to ZooKeeper but optimized for ClickHouse).
+
+[Unit]
+Description=ClickHouse Keeper Service (coordination service for ClickHouse Cluster)
+Documentation=https://clickhouse.com/docs/en/guides/sre/keeper/clickhouse-keeper
+
+# ============================================================================
+# DEPENDENCY MANAGEMENT
+# ============================================================================
+
+# Hard requirement: Network must be online before starting
+Requires=network-online.target
+# Start after
+After=network-online.target time-sync.target
+# Non-blocking requirement
+Wants=time-sync.target
+
+# ============================================================================
+# SERVICE CONFIGURATION
+# ============================================================================
+
+[Service]
+Type=simple
+
+User={{ clickhouse_user }}
+Group={{ clickhouse_group }}
+
+# ============================================================================
+# PROCESS EXECUTION
+# ============================================================================
+
+ExecStart=/usr/bin/clickhouse-keeper --config={{ clickhouse_keeper_config_file_path }}
+
+# ============================================================================
+# RESTART AND FAILURE HANDLING
+# ============================================================================
+
+Restart=on-failure
+
+# Delay before restarting
+RestartSec={{ clickhouse_keeper_systemd_restart_sec }}
+
+# Number of restart attempts within interval
+{% if clickhouse_keeper_systemd_start_limit_burst is defined %}
+StartLimitBurst={{ clickhouse_keeper_systemd_start_limit_burst }}
+{% endif %}
+
+# Restart rate limiting interval
+{% if clickhouse_keeper_systemd_start_limit_interval_sec is defined %}
+StartLimitIntervalSec={{ clickhouse_keeper_systemd_start_limit_interval_sec }}
+{% endif %}
+
+# ============================================================================
+# RESOURCE LIMITS
+# ============================================================================
+
+# File descriptor limit
+LimitNOFILE={{ clickhouse_keeper_systemd_limit_nofile }}
+
+# Process/thread limit
+LimitNPROC={{ clickhouse_keeper_systemd_limit_nproc }}
+
+# ============================================================================
+# INSTALL SECTION
+# ============================================================================
+
+[Install]
+# Target to enable this service for
+WantedBy=multi-user.target

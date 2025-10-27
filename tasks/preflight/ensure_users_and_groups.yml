@@ -1,0 +1,16 @@
+- name: Clickhouse | Preflight | Ensure Clickhouse Group Exists
+  ansible.builtin.group:
+    name: "{{ clickhouse_group }}"
+    state: present
+    system: true
+
+- name: Clickhouse | Preflight | Ensure Clickhouse User Exists
+  ansible.builtin.user:
+    name: "{{ clickhouse_user }}"
+    group: "{{ clickhouse_group }}"
+    comment: "ClickHouse Service User"
+    shell: /sbin/nologin
+    home: /nonexistent
+    system: true
+    create_home: false
+    state: present

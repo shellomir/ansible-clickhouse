@@ -1,0 +1,188 @@
+---
+- name: Clickhouse | Verify | Server | Check Service is Running
+  ansible.builtin.systemd:
+    name: clickhouse-server
+  register: clickhouse_server_service_status
+  failed_when: clickhouse_server_service_status.status.ActiveState != "active"
+
+- name: Clickhouse | Verify | Server | Wait for TCP Port to be Available
+  ansible.builtin.wait_for:
+    host: "{{ ansible_default_ipv4.address if clickhouse_server_listen_host == '0.0.0.0' else clickhouse_server_listen_host }}"
+    port: "{{ clickhouse_server_tcp_port }}"
+    state: started
+    timeout: 60
+    delay: 5
+  register: clickhouse_server_tcp_port_check
+
+- name: Clickhouse | Verify | Server | Wait for HTTP Port to be Available
+  ansible.builtin.wait_for:
+    host: "{{ ansible_default_ipv4.address if clickhouse_server_listen_host == '0.0.0.0' else clickhouse_server_listen_host }}"
+    port: "{{ clickhouse_server_http_port }}"
+    state: started
+    timeout: 60
+    delay: 5
+  register: clickhouse_server_http_port_check
+
+- name: Clickhouse | Verify | Server | Set HTTP Host for Verification
+  ansible.builtin.set_fact:
+    _clickhouse_verify_host: "{{ ansible_default_ipv4.address if clickhouse_server_listen_host == '0.0.0.0' else clickhouse_server_listen_host }}"
+
+- name: Clickhouse | Verify | Server | HTTP Ping Endpoint Check
+  ansible.builtin.uri:
+    url: "http://{{ _clickhouse_verify_host }}:{{ clickhouse_server_http_port }}/ping"
+    method: GET
+    return_content: true
+    status_code: 200
+  register: clickhouse_server_ping_response
+  failed_when: clickhouse_server_ping_response.content != "Ok.\n"
+  retries: 10
+  delay: 3
+  until: clickhouse_server_ping_response.content == "Ok.\n"
+
+- name: Clickhouse | Verify | Server | Query-Based Health Check
+  ansible.builtin.command:
+    cmd: clickhouse-client --host localhost --query "SELECT 1"
+  register: clickhouse_server_query_health_check
+  changed_when: false
+  failed_when: clickhouse_server_query_health_check.stdout != "1"
+  retries: 5
+  delay: 3
+  until: clickhouse_server_query_health_check.stdout == "1"
+
+- name: Clickhouse | Verify | Server | Check Server Version
+  ansible.builtin.command:
+    cmd: clickhouse-client --host localhost --query "SELECT version()"
+  register: clickhouse_server_version_check
+  changed_when: false
+  failed_when: clickhouse_server_version_check.rc != 0
+
+- name: Clickhouse | Verify | Server | Check Keeper/ZooKeeper Connectivity
+  ansible.builtin.command:
+    cmd: clickhouse-client --host localhost --query "SELECT count() FROM system.zookeeper WHERE path = '/'"
+  register: clickhouse_server_keeper_connectivity
+  changed_when: false
+  failed_when: clickhouse_server_keeper_connectivity.stdout | int == 0
+  retries: 5
+  delay: 3
+  until: clickhouse_server_keeper_connectivity.stdout | int > 0
+
+- name: Clickhouse | Verify | Server | Verify Cluster Configuration
+  ansible.builtin.command:
+    cmd: >
+      clickhouse-client --host localhost --query
+      "SELECT cluster, shard_num, replica_num, host_name, port
+      FROM system.clusters
+      WHERE cluster = '{{ clickhouse_server_cluster_name }}'
+      FORMAT TabSeparated"
+  register: clickhouse_server_cluster_check
+  changed_when: false
+  failed_when: clickhouse_server_cluster_check.rc != 0 or clickhouse_server_cluster_check.stdout == ""
+
+- name: Clickhouse | Verify | Server | Parse Cluster Configuration
+  ansible.builtin.set_fact:
+    clickhouse_server_cluster_replicas: "{{ clickhouse_server_cluster_check.stdout_lines | length }}"
+
+- name: Clickhouse | Verify | Server | Assert Cluster Has Expected Replicas
+  ansible.builtin.assert:
+    that:
+      - clickhouse_server_cluster_replicas | int == groups['clickhouse_server_nodes'] | length
+    fail_msg: "Expected {{ groups['clickhouse_server_nodes'] | length }} replicas in cluster, but found {{ clickhouse_server_cluster_replicas }}"
+    success_msg: "Cluster '{{ clickhouse_server_cluster_name }}' has all {{ clickhouse_server_cluster_replicas }} expected replicas"
+
+- name: Clickhouse | Verify | Server | Check Distributed DDL Path
+  ansible.builtin.command:
+    cmd: >
+      clickhouse-client --host localhost --query
+      "SELECT count() FROM system.zookeeper
+      WHERE path = '{{ clickhouse_server_distributed_ddl_path }}'"
+  register: clickhouse_server_ddl_path_check
+  changed_when: false
+  failed_when: clickhouse_server_ddl_path_check.rc != 0
+  retries: 5
+  delay: 3
+  until: clickhouse_server_ddl_path_check.rc == 0
+
+- name: Clickhouse | Verify | Server | Check Replication Queue
+  ansible.builtin.command:
+    cmd: clickhouse-client --host localhost --query "SELECT count() FROM system.replication_queue"
+  register: clickhouse_server_replication_queue
+  changed_when: false
+  failed_when: clickhouse_server_replication_queue.rc != 0
+
+- name: Clickhouse | Verify | Server | Check Inter-Server Connectivity
+  ansible.builtin.command:
+    cmd: >
+      clickhouse-client --host localhost --query
+      "SELECT hostName() FROM clusterAllReplicas('{{ clickhouse_server_cluster_name }}', system.one)"
+  register: clickhouse_server_interserver_check
+  changed_when: false
+  failed_when: clickhouse_server_interserver_check.rc != 0
+
+- name: Clickhouse | Verify | Server | Parse Inter-Server Connectivity
+  ansible.builtin.set_fact:
+    clickhouse_server_reachable_nodes: "{{ clickhouse_server_interserver_check.stdout_lines | length }}"
+
+- name: Clickhouse | Verify | Server | Assert All Nodes Are Reachable
+  ansible.builtin.assert:
+    that:
+      - clickhouse_server_reachable_nodes | int == groups['clickhouse_server_nodes'] | length
+    fail_msg: "Only {{ clickhouse_server_reachable_nodes }} of {{ groups['clickhouse_server_nodes'] | length }} nodes are reachable"
+    success_msg: "All {{ clickhouse_server_reachable_nodes }} cluster nodes are reachable via inter-server communication"
+
+- name: Clickhouse | Verify | Server | Check System Databases Exist
+  ansible.builtin.command:
+    cmd: clickhouse-client --host localhost --query "SHOW DATABASES"
+  register: clickhouse_server_databases
+  changed_when: false
+  failed_when: "'system' not in clickhouse_server_databases.stdout"
+
+- name: Clickhouse | Verify | Server | Test CREATE TABLE Permission
+  ansible.builtin.command:
+    cmd: >
+      clickhouse-client --host localhost --query
+      "CREATE TABLE IF NOT EXISTS default.ansible_health_check (id UInt32) ENGINE = Memory"
+  register: clickhouse_server_create_table_test
+  changed_when: false
+  failed_when: clickhouse_server_create_table_test.rc != 0
+
+- name: Clickhouse | Verify | Server | Test INSERT Permission
+  ansible.builtin.command:
+    cmd: >
+      clickhouse-client --host localhost --query
+      "INSERT INTO default.ansible_health_check VALUES (1)"
+  register: clickhouse_server_insert_test
+  changed_when: false
+  failed_when: clickhouse_server_insert_test.rc != 0
+
+- name: Clickhouse | Verify | Server | Test SELECT Permission
+  ansible.builtin.command:
+    cmd: >
+      clickhouse-client --host localhost --query
+      "SELECT * FROM default.ansible_health_check"
+  register: clickhouse_server_select_test
+  changed_when: false
+  failed_when: clickhouse_server_select_test.rc != 0 or "1" not in clickhouse_server_select_test.stdout
+
+- name: Clickhouse | Verify | Server | Cleanup Test Table
+  ansible.builtin.command:
+    cmd: >
+      clickhouse-client --host localhost --query
+      "DROP TABLE IF EXISTS default.ansible_health_check"
+  register: clickhouse_server_cleanup_test
+  changed_when: false
+  failed_when: clickhouse_server_cleanup_test.rc != 0
+
+- name: Clickhouse | Verify | Server | Display Server Status
+  ansible.builtin.debug:
+    msg:
+      - "ClickHouse Server verification completed successfully"
+      - "Node: {{ inventory_hostname }}"
+      - "Version: {{ clickhouse_server_version_check.stdout }}"
+      - "Service Status: {{ clickhouse_server_service_status.status.ActiveState }}"
+      - "HTTP Port {{ clickhouse_server_http_port }}: OK"
+      - "TCP Port {{ clickhouse_server_tcp_port }}: OK"
+      - "Keeper Connectivity: OK"
+      - "Cluster '{{ clickhouse_server_cluster_name }}': {{ clickhouse_server_cluster_replicas }} replicas"
+      - "Inter-server Communication: {{ clickhouse_server_reachable_nodes }} nodes reachable"
+      - "Distributed DDL: Configured"
+      - "Replication Queue: {{ clickhouse_server_replication_queue.stdout }} items"

@@ -1,0 +1,9 @@
+clickhouse_prerequisite_packages:
+  - wget
+  - tar
+  - gzip
+  - libatomic
+  - libstdc++
+  - ca-certificates
+  - openssl
+  - nmap-ncat

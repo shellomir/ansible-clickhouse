@@ -1,0 +1,7 @@
+- name: Clickhouse | Configure | Keeper
+  ansible.builtin.import_tasks: "configure/keeper.yml"
+  when: "'clickhouse_keeper_nodes' in group_names"
+
+- name: Clickhouse | Configure | Server
+  ansible.builtin.import_tasks: "configure/server.yml"
+  when: "'clickhouse_server_nodes' in group_names"
